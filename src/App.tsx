@@ -51,7 +51,8 @@ const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = 
 
 const money = (v: unknown, currency = "CDF") => new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v || 0));
 const dateLabel = (v: string) => v ? new Date(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-const statusLabels: Record<string, string> = { paid: "Payée", pending: "En attente", partial: "Partielle", cancelled: "Annulée", draft: "Brouillon", sent: "Envoyée", overdue: "En retard", cash: "Espèces", mobile_money: "Mobile Money", bank: "Banque", card: "Carte", in: "Entrée", out: "Sortie", adjustment: "Ajustement" };\nconst statusLabel = (v: string) => statusLabels[v] || v || "—";
+const statusLabels: Record<string, string> = { paid: "Payée", pending: "En attente", partial: "Partielle", cancelled: "Annulée", draft: "Brouillon", sent: "Envoyée", overdue: "En retard", cash: "Espèces", mobile_money: "Mobile Money", bank: "Banque", card: "Carte", in: "Entrée", out: "Sortie", adjustment: "Ajustement" };
+const statusLabel = (v: string) => statusLabels[v] || v || "—";
 
 export default function App() {
   const supabase = useMemo(() => { try { return createClient(); } catch { return null; } }, []);
