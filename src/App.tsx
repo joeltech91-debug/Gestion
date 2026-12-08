@@ -59,6 +59,8 @@ export default function App() {
   const [session, setSession] = useState(false);
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false); const [authError, setAuthError] = useState("");
+  const [authView, setAuthView] = useState<"landing" | "login" | "signup" | "forgot">("landing");
+  const [fullName, setFullName] = useState(""); const [companyName, setCompanyName] = useState(""); const [country, setCountry] = useState("CD"); const [currencyChoice, setCurrencyChoice] = useState("CDF"); const [authNotice, setAuthNotice] = useState("");
   const [page, setPage] = useState<Page>("home"); const [rows, setRows] = useState<Row[]>([]);
   const [all, setAll] = useState<Record<string, Row[]>>({});
   const [profile, setProfile] = useState<Row | null>(null); const [query, setQuery] = useState("");
@@ -99,6 +101,18 @@ export default function App() {
     if (error) setAuthError("Connexion impossible. Vérifie ton email et ton mot de passe.");
     setAuthBusy(false);
   }
+  async function signUp(e: React.FormEvent) {
+    e.preventDefault(); if (!supabase) return; setAuthBusy(true); setAuthError(""); setAuthNotice("");
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, company_name: companyName, country, currency: currencyChoice } } });
+    if (error) setAuthError(error.message); else { setAuthNotice("Inscription enregistrée. Vérifie ton email pour confirmer ton adresse."); setAuthView("login"); }
+    setAuthBusy(false);
+  }
+  async function resetPassword(e: React.FormEvent) {
+    e.preventDefault(); if (!supabase) return; setAuthBusy(true); setAuthError(""); setAuthNotice("");
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    if (error) setAuthError(error.message); else setAuthNotice("Si cette adresse existe, un lien de réinitialisation a été envoyé.");
+    setAuthBusy(false);
+  }
   async function signOut() { await supabase?.auth.signOut(); setSession(false); setProfile(null); setAll({}); }
   function openCreate() { setForm({}); setEditing(null); setModal(true); }
   function openEdit(row: Row) { setForm({ ...row }); setEditing(row.id); setModal(true); }
@@ -135,14 +149,21 @@ export default function App() {
   });
   const maxChart = Math.max(1, ...chart.map(x => x.value));
 
-  if (!session) return <main className="auth-screen"><form className="auth-card" onSubmit={signIn}>
-    <div className="brand-mark"><Store size={23}/></div><p className="kicker">GESTION PRO AFRICA</p><h1>Bienvenue à bord.</h1>
-    <p className="subtle">Connecte-toi pour piloter ton activité depuis un seul espace.</p>
-    {authError && <div className="error">{authError}</div>}
+  if (!session && authView === "landing") return <main className="marketing">
+    <nav className="marketing-nav"><div className="brand"><span className="brand-mark"><Store size={20}/></span><b>Gestion Pro <small>AFRICA</small></b></div><div><button className="nav-link" onClick={() => setAuthView("login")}>Connexion</button><button className="btn primary" onClick={() => setAuthView("signup")}>Commencer gratuitement</button></div></nav>
+    <section className="hero"><div className="hero-copy"><span className="hero-pill">LA GESTION SIMPLE DES PME AFRICAINES</span><h1>Votre entreprise.<br/><em>En mieux.</em></h1><p>Ventes, stocks, clients et finances : pilotez toute votre activité depuis une seule plateforme conçue pour les entrepreneurs africains.</p><div className="hero-actions"><button className="btn primary" onClick={() => setAuthView("signup")}>Créer mon compte <ArrowUpRight size={16}/></button><button className="btn light" onClick={() => setAuthView("login")}>J'ai déjà un compte</button></div><p className="subtle">✓ Simple à utiliser　 ✓ Sécurisé　 ✓ Adapté au mobile</p></div><div className="hero-art"><div className="hero-art-icon"><Store size={65}/></div><div className="hero-stat"><b>Tout votre business</b><small>au même endroit</small></div></div></section>
+    <section className="features"><h2>Tout ce qu'il faut pour gérer votre activité.</h2><div className="feature-grid"><article><Package/><h3>Stocks & produits</h3><p>Suivez les quantités et les alertes de réapprovisionnement.</p></article><article><ShoppingCart/><h3>Ventes & factures</h3><p>Enregistrez les ventes et suivez les paiements.</p></article><article><Users/><h3>Clients & fournisseurs</h3><p>Centralisez vos contacts et leur historique.</p></article><article><BarChart3/><h3>Rapports & finances</h3><p>Visualisez recettes, dépenses et performances.</p></article></div></section><footer className="marketing-footer">© {new Date().getFullYear()} Gestion Pro Africa</footer></main>;
+  if (!session) return <main className="auth-screen"><form className="auth-card" onSubmit={authView === "signup" ? signUp : authView === "forgot" ? resetPassword : signIn}>
+    <button type="button" className="back-home" onClick={() => setAuthView("landing")}>← Retour à l'accueil</button><div className="brand-mark"><Store size={23}/></div><p className="kicker">GESTION PRO AFRICA</p>
+    <h1>{authView === "signup" ? "Crée ton espace." : authView === "forgot" ? "Mot de passe oublié ?" : "Bienvenue à bord."}</h1>
+    <p className="subtle">{authView === "signup" ? "Configure ton compte et ton entreprise." : "Connecte-toi pour piloter ton activité."}</p>
+    {authError && <div className="error">{authError}</div>}{authNotice && <div className="success-note">{authNotice}</div>}
+    {authView === "signup" && <><label>Nom complet<input required value={fullName} onChange={e => setFullName(e.target.value)} /></label><label>Nom de l'entreprise<input required value={companyName} onChange={e => setCompanyName(e.target.value)} /></label><div className="form-grid"><label>Pays<select value={country} onChange={e => {setCountry(e.target.value);setCurrencyChoice(e.target.value === "CD" ? "CDF" : e.target.value === "CM" ? "XAF" : "XOF");}}><option value="CD">RD Congo</option><option value="CG">Congo</option><option value="CI">Côte d'Ivoire</option><option value="SN">Sénégal</option><option value="CM">Cameroun</option><option value="BJ">Bénin</option><option value="OTHER">Autre</option></select></label><label>Devise<select value={currencyChoice} onChange={e => setCurrencyChoice(e.target.value)}><option>CDF</option><option>XAF</option><option>XOF</option><option>USD</option><option>EUR</option></select></label></div></>}
     <label>Adresse e-mail<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@entreprise.com"/></label>
-    <label>Mot de passe<input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••"/></label>
-    <button className="btn primary wide" disabled={authBusy || !supabase}>{authBusy ? "Connexion…" : "Se connecter"}</button>
-    <small className="subtle">Accès sécurisé par Supabase Authentication.</small>
+    {authView !== "forgot" && <label>Mot de passe<input type="password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>}
+    <button className="btn primary wide" disabled={authBusy || !supabase}>{authBusy ? "Patiente…" : authView === "signup" ? "Créer mon compte" : authView === "forgot" ? "Envoyer le lien" : "Se connecter"}</button>
+    {authView === "login" && <button type="button" className="auth-text-btn" onClick={() => setAuthView("forgot")}>Mot de passe oublié ?</button>}
+    <div className="auth-switch">{authView === "signup" ? <>Déjà inscrit ? <button type="button" onClick={() => setAuthView("login")}>Se connecter</button></> : <>Pas encore de compte ? <button type="button" onClick={() => setAuthView("signup")}>Créer un compte</button></>}</div>
   </form></main>;
 
   return <div className="app-shell">
