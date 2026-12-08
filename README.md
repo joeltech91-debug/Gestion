@@ -1,29 +1,56 @@
 # Gestion Pro Africa
 
-Socle SaaS de gestion commerciale pour PME francophones : Next.js App Router, TypeScript, Supabase Auth et PostgreSQL avec Row Level Security.
+SaaS de gestion commerciale multi-entreprise pour les PME francophones d'Afrique. Interface Next.js inspirée des bonnes pratiques des tableaux de bord SaaS modernes : navigation claire, indicateurs, recherche, tableaux de données et exports.
+
+## Fonctionnalités disponibles dans cette version
+
+- Authentification par email/mot de passe avec Supabase Auth.
+- Espace entreprise multi-tenant avec isolation des données via PostgreSQL Row Level Security.
+- Tableau de bord : chiffre d'affaires, dépenses, solde estimé, montants à encaisser, ventes récentes et alertes de stock.
+- Catalogue produits, quantités, seuils d'alerte et mouvements de stock.
+- Gestion des clients et fournisseurs.
+- Enregistrement et suivi des ventes et de leurs statuts de paiement.
+- Gestion des dépenses et des factures.
+- Rapports synthétiques et export CSV.
+- Création, modification, suppression et recherche des enregistrements.
+- Interface responsive ordinateur/mobile, en français et avec devise d'entreprise (CDF par défaut).
+
+## Stack
+
+- Next.js App Router, React, TypeScript
+- Supabase Auth, PostgreSQL et RLS
+- API métier Next.js avec filtrage des champs modifiables et rattachement du tenant côté serveur
+- Lucide Icons
 
 ## Installation
-1. Node.js 20+.
-2. Copier `.env.example` vers `.env.local`, renseigner l'URL Supabase et la clé publique anon/publishable.
-3. Dans Supabase > SQL Editor, exécuter `supabase/schema.sql`.
-4. Créer un utilisateur dans Supabase Authentication, puis son entreprise dans `public.tenants` et son profil dans `public.profiles` (l'ID du profil est l'UUID auth.users.id). Exemple SQL :
-```sql
-insert into public.tenants(name,currency,country) values ('Mon commerce','CDF','CD') returning id;
--- Puis insérer le profil avec cet id et l'UUID du compte auth.
-```
-5. `npm install`, puis `npm run dev`. Ouvrir http://localhost:3000.
 
-## Variables
+1. Utiliser Node.js 20 ou plus récent.
+2. Copier `.env.example` vers `.env.local`, puis renseigner l'URL Supabase et la clé publique anon/publishable.
+3. Dans Supabase > SQL Editor, exécuter `supabase/schema.sql`.
+4. Créer un utilisateur dans Supabase Authentication, puis créer son entreprise dans `public.tenants` et associer le compte dans `public.profiles`. L'ID du profil doit être l'UUID du compte Auth.
+5. Installer et démarrer :
+   ```bash
+   npm install
+   npm run dev
+   ```
+6. Ouvrir http://localhost:3000.
+
+## Variables d'environnement
+
 - `NEXT_PUBLIC_SUPABASE_URL` : URL du projet Supabase.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` : clé publique anon/publishable.
-- `SUPABASE_SERVICE_ROLE_KEY` : optionnelle, serveur uniquement, jamais exposée au client.
+- `SUPABASE_SERVICE_ROLE_KEY` : optionnelle, serveur uniquement ; ne jamais l'exposer au navigateur ni la committer.
 - `NEXT_PUBLIC_APP_URL` : URL publique de l'application.
 
-## API
-Toutes les routes métier exigent une session authentifiée et sont filtrées par RLS.
-- `GET/POST /api/products`, `customers`, `suppliers`, `sales`, `expenses`, `invoices`, `stock_movements`
-- `PATCH/DELETE /api/:resource?id=UUID`
-- `POST /api/auth` connexion par email/mot de passe ; `DELETE /api/auth` déconnexion.
+## API métier
 
-## Limites avant mise en production
-Le dépôt contient le socle front/back et le schéma, mais il ne s'agit pas encore d'un SaaS prêt à encaisser des paiements. L'onboarding d'entreprise, les contrôles de rôles, la validation métier stricte des ventes et mouvements de stock, les factures PDF, les exports, les tests automatisés, la supervision, les sauvegardes et les intégrations Mobile Money doivent encore être finalisés et audités. Tester sur un projet Supabase de développement avant toute donnée réelle.
+Les routes `/api/[resource]` prennent en charge GET, POST, PATCH et DELETE pour :
+`products`, `customers`, `suppliers`, `sales`, `expenses`, `invoices`, `stock_movements`.
+
+Le serveur détermine le tenant à partir du profil de l'utilisateur authentifié. Le client ne peut pas choisir librement le `tenant_id`. Les policies RLS restent indispensables et doivent être vérifiées sur le projet Supabase réel.
+
+## À finaliser avant une mise en production
+
+Cette version est une base fonctionnelle enrichie, pas encore un logiciel comptable certifié ni un système de paiement prêt à encaisser. Les prochaines étapes nécessaires comprennent notamment : tests automatisés et vérification complète du build, workflow de vente avec lignes d'articles et décrémentation transactionnelle du stock, paiements et rapprochement, génération PDF des factures, devis et achats, gestion d'équipe et permissions, onboarding self-service, notifications, sauvegardes, journal d'audit, intégrations Mobile Money selon les pays, conformité fiscale locale et audit de sécurité RLS.
+
+Tester sur un projet Supabase de développement avant d'utiliser des données réelles.
