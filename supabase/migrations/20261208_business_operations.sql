@@ -207,4 +207,4 @@ begin
  return new;
 end $$;
 drop trigger if exists guard_received_purchase_items on public.purchase_items;
-create trigger guard_received_purchase_items before update or delete on public.purchase_items for each row execute function public.guard_received_purchase_items();
+create trigger guard_received_purchase_items before insert or update or delete on public.purchase_items for each row execute function public.guard_received_purchase_items();
