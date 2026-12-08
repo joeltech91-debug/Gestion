@@ -90,7 +90,7 @@ alter table public.invoices enable row level security;
 alter table public.stock_movements enable row level security;
 
 create policy "profile read own" on public.profiles for select using (id = auth.uid());
-create policy "profile update own" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+-- Pas de mise à jour client du tenant_id du profil : les changements d’appartenance sont réservés à un administrateur de confiance.
 create policy "tenant members read" on public.tenants for select using (id = public.current_tenant_id());
 do $$
 declare t text;
@@ -102,3 +102,27 @@ end $$;
 
 -- Créer le tenant et le profil du premier compte via le tableau de bord Supabase
 -- ou une fonction d'onboarding sécurisée exécutée après inscription.
+
+-- Mise à jour automatique du stock après un mouvement (avec garde-fou contre le stock négatif).
+create or replace function public.apply_stock_movement() returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+ if new.movement_type = 'in' then
+   update public.products set stock_quantity = stock_quantity + new.quantity
+   where id = new.product_id and tenant_id = new.tenant_id;
+ elsif new.movement_type = 'out' then
+   update public.products set stock_quantity = stock_quantity - new.quantity
+   where id = new.product_id and tenant_id = new.tenant_id and stock_quantity >= new.quantity;
+   if not found then raise exception 'Stock insuffisant ou produit introuvable dans cette entreprise.'; end if;
+ else
+   update public.products set stock_quantity = new.quantity
+   where id = new.product_id and tenant_id = new.tenant_id;
+   if not found then raise exception 'Produit introuvable dans cette entreprise.'; end if;
+ end if;
+ return new;
+end $$;
+drop trigger if exists stock_movement_apply on public.stock_movements;
+create trigger stock_movement_apply
+before insert on public.stock_movements
+for each row execute function public.apply_stock_movement();
