@@ -78,3 +78,8 @@ La route `POST /api/sales` utilise la session Supabase de l'utilisateur et la fo
 ## Suivi des clics marketing
 
 Après la migration des ventes, exécuter aussi `supabase/migrations/20261208_marketing_click_tracking.sql`. Les campagnes actives disposent alors d'un lien de suivi de la forme `https://votre-domaine/r/UUID_CAMPAGNE`. Chaque visite sur ce lien est enregistrée côté serveur, le compteur de clics de la campagne est incrémenté, puis le visiteur est redirigé vers l'URL UTM de destination. Les événements conservent le référent et le user-agent, sans stocker l'adresse IP. Seules les campagnes actives sont redirigeables.
+
+
+### Encaissements partiels
+
+Après `20261208_sales_workflow.sql`, exécuter `supabase/migrations/20261208_add_sale_payment_rpc.sql`. L'écran des ventes permet ensuite d'enregistrer un nouvel encaissement sur une vente en attente ou partiellement payée. Le serveur vérifie le solde restant, interdit les surpaiements et met à jour le statut de paiement dans une transaction. Le bouton rapide actuel enregistre le paiement en espèces; les autres modes restent disponibles via l'API.
