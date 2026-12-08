@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 type Resource = "products" | "customers" | "suppliers" | "sales" | "expenses" | "invoices" | "stock_movements" | "quotes" | "quote_items" | "purchases" | "purchase_items";
-type Page = Resource | "home" | "reports" | "marketing" | "settings";
+type Page = Resource | "home" | "reports" | "marketing" | "settings" | "audit";
 type Row = Record<string, any>;
 type Field = { key: string; label: string; type?: string; required?: boolean; options?: string[] };
 
@@ -208,11 +208,11 @@ export default function App() {
       {modules.map(m => <NavButton key={m.key} active={page === m.key} icon={m.icon} label={m.label} onClick={() => { setPage(m.key); setMobile(false); }}/>)}
       <p className="nav-title nav-gap">DÉVELOPPEMENT</p><NavButton active={page === "marketing"} icon={Megaphone} label="Marketing & campagnes" onClick={() => { setPage("marketing"); setMobile(false); }}/><p className="nav-title nav-gap">ANALYSE & COMPTE</p>
       <NavButton active={page === "reports"} icon={BarChart3} label="Rapports" onClick={() => { setPage("reports"); setMobile(false); }}/>
-      <NavButton active={page === "settings"} icon={Settings} label="Paramètres" onClick={() => { setPage("settings"); setMobile(false); }}/>
+      <NavButton active={page === "settings"} icon={Settings} label="Paramètres" onClick={() => { setPage("settings"); setMobile(false); }}/><NavButton active={page === "audit"} icon={FileText} label="Journal d’activité" onClick={() => { setPage("audit"); setMobile(false); }}/>
       <div className="sidebar-bottom"><button className="nav-item" onClick={signOut}><LogOut/>Déconnexion</button><small>Gestion Pro Africa · Espace sécurisé</small></div>
     </aside>
     <section className="main-area">
-      <header className="topbar"><button className="mobile-only icon-btn" onClick={() => setMobile(true)}><Menu/></button><span>Workspace <b>/ {current?.label || ({ home: "Vue d'ensemble", reports: "Rapports", marketing: "Marketing & campagnes", settings: "Paramètres" } as Record<string,string>)[page]}</b></span><div className="top-actions"><span className="live-dot"/>Données synchronisées<button className="avatar" onClick={signOut}>{profile?.full_name?.slice(0,1) || "A"}</button></div></header>
+      <header className="topbar"><button className="mobile-only icon-btn" onClick={() => setMobile(true)}><Menu/></button><span>Workspace <b>/ {current?.label || ({ home: "Vue d'ensemble", reports: "Rapports", marketing: "Marketing & campagnes", settings: "Paramètres", audit: "Journal d’activité" } as Record<string,string>)[page]}</b></span><div className="top-actions"><span className="live-dot"/>Données synchronisées<button className="avatar" onClick={signOut}>{profile?.full_name?.slice(0,1) || "A"}</button></div></header>
       <main className="content">
         {error && <div className="error">{error}<button onClick={() => setError("")}>×</button></div>}
         {page === "home" && <Dashboard profile={profile} currency={currency} revenue={revenue} costs={costs} pending={pending} sales={sales} expenses={expenses} products={products} lowStock={lowStock} chart={chart} maxChart={maxChart} busy={busy} onRefresh={refreshAll} onNavigate={setPage}/>}
@@ -224,7 +224,7 @@ export default function App() {
             </tbody></table></div>}
           <div className="table-foot">{visible.length} élément(s) affiché(s) <span>Limite actuelle : 500 lignes</span></div></div></>}
         {page === "marketing" && <MarketingPage currency={currency}/>}{page === "reports" && <Reports sales={sales} expenses={expenses} products={products} currency={currency} revenue={revenue} costs={costs} chart={chart} maxChart={maxChart} onExport={() => exportCsv(sales, modules[0].fields, "rapport-ventes")}/>}
-        {page === "settings" && <SettingsPage profile={profile} currency={currency}/>}
+        {page === "settings" && <SettingsPage profile={profile} currency={currency}/>}\n        {page === "audit" && <AuditPage/>}
         <footer>© {new Date().getFullYear()} Gestion Pro Africa · Conçu pour les entreprises africaines.</footer>
       </main>
     </section>
@@ -305,4 +305,14 @@ function SettingsPage({ profile, currency }: any) {
     <section className="panel"><div className="settings-heading"><span className="quick-icon blue"><Users/></span><div><h2>Compte utilisateur</h2><p>Votre profil et vos autorisations.</p></div></div><div className="setting-line"><span>Nom complet</span><b>{profile?.full_name || "—"}</b></div><div className="setting-line"><span>Rôle</span><b>{profile?.role || "—"}</b></div><div className="setting-line"><span>Identifiant entreprise</span><b className="id-value">{profile?.tenant_id || "Non associé"}</b></div></section></div>
     <div className="panel notice-panel"><AlertTriangle size={18}/><div><b>Configuration avancée</b><p>La modification des informations de l'entreprise, la gestion des membres et les intégrations de paiement nécessitent une configuration sécurisée côté serveur. Elles ne sont pas encore activées dans cette version.</p></div></div>
   </>;
+}
+
+function AuditPage() {
+  const [items,setItems]=useState<Row[]>([]);
+  const [busy,setBusy]=useState(true);
+  const [error,setError]=useState("");
+  async function load(){setBusy(true);try{const r=await fetch("/api/audit-logs",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error||"Chargement impossible");setItems(j.data||[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Erreur");}finally{setBusy(false);}}
+  useEffect(()=>{load();},[]);
+  const labels:Record<string,string>={products:"Produit",customers:"Client",suppliers:"Fournisseur",sales:"Vente",expenses:"Dépense",invoices:"Facture",stock_movements:"Mouvement de stock",quotes:"Devis",purchases:"Achat"};
+  return <><div className="page-heading"><div><p className="kicker">SÉCURITÉ & TRAÇABILITÉ</p><h1>Journal d’activité</h1><p className="subtle">Historique des créations, modifications et suppressions dans votre entreprise.</p></div><button className="btn light" onClick={load}><RefreshCw size={15}/> Actualiser</button></div>{error&&<div className="error">{error}</div>}<section className="panel"><div className="panel-head"><div><h2>Dernières opérations</h2><p>Les 300 événements les plus récents · lecture seule</p></div></div>{busy?<p className="subtle">Chargement…</p>:items.length===0?<div className="empty"><FileText size={30}/><b>Aucune activité enregistrée</b><p>Les opérations seront consignées après activation de la migration.</p></div>:<div className="table-scroll"><table><thead><tr><th>Action</th><th>Module</th><th>Identifiant</th><th>Utilisateur</th><th>Date</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td><span className={"status "+(x.action==="DELETE"?"status-cancelled":x.action==="INSERT"?"status-paid":"status-sent")}>{x.action==="INSERT"?"Création":x.action==="UPDATE"?"Modification":"Suppression"}</span></td><td>{labels[x.table_name]||x.table_name}</td><td>{String(x.record_id||"—").slice(0,12)}</td><td>{String(x.actor_id||"—").slice(0,12)}</td><td>{new Date(x.created_at).toLocaleString("fr-FR")}</td></tr>)}</tbody></table></div>}</section></>;
 }
