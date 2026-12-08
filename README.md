@@ -91,7 +91,7 @@ Sur un projet Supabase existant, sauvegarder la base puis exécuter dans cet ord
 1. `supabase/schema.sql` (schéma principal et table marketing).
 2. `supabase/migrations/20261208_sales_workflow.sql` (lignes de vente et table des encaissements).
 3. `supabase/migrations/20261208_add_sale_payment_rpc.sql` (encaissements complémentaires).
-4. `supabase/migrations/20261208_marketing_click_tracking.sql` (liens de campagne et événements de clic).
+4. `supabase/migrations/20261208_marketing_click_tracking.sql` (liens de campagne et événements de clic).\n5. `supabase/migrations/20261208_business_operations.sql` (devis, achats, réception, journal d'activité et paramètres métier).
 
 Les ventes validées ne peuvent pas être modifiées ni supprimées directement, afin de protéger les paiements et le stock. Pour les corrections, il faudra ajouter un processus d'avoir/annulation audité.
 
