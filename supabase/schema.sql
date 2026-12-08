@@ -126,3 +126,27 @@ drop trigger if exists stock_movement_apply on public.stock_movements;
 create trigger stock_movement_apply
 before insert on public.stock_movements
 for each row execute function public.apply_stock_movement();
+
+
+-- Provisionnement automatique du profil et de l'entreprise après inscription Supabase Auth.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare new_tenant_id uuid;
+begin
+  insert into public.tenants(name, country, currency)
+  values (
+    coalesce(nullif(new.raw_user_meta_data->>'company_name',''), 'Mon entreprise'),
+    coalesce(nullif(new.raw_user_meta_data->>'country',''), 'CD'),
+    coalesce(nullif(new.raw_user_meta_data->>'currency',''), 'CDF')
+  ) returning id into new_tenant_id;
+  insert into public.profiles(id, full_name, tenant_id, role)
+  values (new.id, nullif(new.raw_user_meta_data->>'full_name',''), new_tenant_id, 'owner')
+  on conflict (id) do update set full_name = excluded.full_name, tenant_id = excluded.tenant_id;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created_gestion on auth.users;
+create trigger on_auth_user_created_gestion
+after insert on auth.users
+for each row execute function public.handle_new_user();
