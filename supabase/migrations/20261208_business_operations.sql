@@ -97,7 +97,8 @@ begin
     case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) else null end,
     case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) else null end);
  end if;
- if tg_op='DELETE' then return old; end if;\n return new;
+ if tg_op='DELETE' then return old; end if;
+ return new;
 end $$;
 do $$
 declare t text;
@@ -200,7 +201,7 @@ as $$
 declare v_purchase uuid;
 begin
  v_purchase:=case when tg_op='DELETE' then old.purchase_id else new.purchase_id end;
- if exists(select 1 from public.purchases where id=v_purchase and status='received') then
+ if exists(select 1 from public.purchases where id=v_purchase and status='received') or (tg_op='UPDATE' and exists(select 1 from public.purchases where id=old.purchase_id and status='received')) then
   raise exception 'Les lignes d'un achat réceptionné sont verrouillées.';
  end if;
  if tg_op='DELETE' then return old; end if;
