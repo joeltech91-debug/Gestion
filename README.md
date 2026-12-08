@@ -60,3 +60,9 @@ Tester sur un projet Supabase de développement avant d'utiliser des données r�
 La page d'accueil publique propose l'inscription, la connexion et la récupération du mot de passe. Pour que l'inscription crée automatiquement l'entreprise et son profil, il faut exécuter le fichier complet `supabase/schema.sql` dans Supabase > SQL Editor (y compris le trigger `handle_new_user`). Si le schéma avait déjà été exécuté, relance le script mis à jour. Vérifie ensuite dans Supabase Authentication > URL Configuration que l'URL de ton site Render est autorisée pour les redirections email.
 
 L'inscription utilise les métadonnées Supabase Auth pour créer le tenant et le profil via un trigger PostgreSQL. Les cartes Gratuit/Pro/Business sur la page d'accueil sont informatives : aucun abonnement ni paiement n'est encore facturé.
+
+## Module Marketing & campagnes
+
+Le tableau de bord inclut un espace de suivi des campagnes marketing : canal (Facebook, Instagram, TikTok, WhatsApp, Google, email), objectif, URL de destination avec paramètres UTM, budget, dépenses, impressions, clics, conversions, revenu attribué, CTR et ROAS estimé. Les données sont isolées par entreprise via RLS Supabase. Pour activer ce module sur un projet déjà initialisé, exécuter à nouveau le fichier `supabase/schema.sql` dans Supabase SQL Editor afin de créer la table additive `marketing_campaigns` et sa politique RLS.
+
+Limite actuelle : les indicateurs de campagne sont saisis manuellement/importés par l'utilisateur. Le tracking automatique des clics, les conversions côté boutique et les connexions OAuth aux comptes Meta/Google ne sont pas encore implémentés.
