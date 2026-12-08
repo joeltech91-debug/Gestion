@@ -54,3 +54,9 @@ Le serveur détermine le tenant à partir du profil de l'utilisateur authentifi�
 Cette version est une base fonctionnelle enrichie, pas encore un logiciel comptable certifié ni un système de paiement prêt à encaisser. Les prochaines étapes nécessaires comprennent notamment : tests automatisés et vérification complète du build, workflow de vente avec lignes d'articles et décrémentation transactionnelle du stock, paiements et rapprochement, génération PDF des factures, devis et achats, gestion d'équipe et permissions, onboarding self-service, notifications, sauvegardes, journal d'audit, intégrations Mobile Money selon les pays, conformité fiscale locale et audit de sécurité RLS.
 
 Tester sur un projet Supabase de développement avant d'utiliser des données réelles.
+
+## Inscription et premier démarrage
+
+La page d'accueil publique propose l'inscription, la connexion et la récupération du mot de passe. Pour que l'inscription crée automatiquement l'entreprise et son profil, il faut exécuter le fichier complet `supabase/schema.sql` dans Supabase > SQL Editor (y compris le trigger `handle_new_user`). Si le schéma avait déjà été exécuté, relance le script mis à jour. Vérifie ensuite dans Supabase Authentication > URL Configuration que l'URL de ton site Render est autorisée pour les redirections email.
+
+L'inscription utilise les métadonnées Supabase Auth pour créer le tenant et le profil via un trigger PostgreSQL. Les cartes Gratuit/Pro/Business sur la page d'accueil sont informatives : aucun abonnement ni paiement n'est encore facturé.
