@@ -138,3 +138,7 @@ alter table public.tenants add column if not exists tax_number text;
 alter table public.tenants add column if not exists invoice_prefix text not null default 'FAC';
 alter table public.tenants add column if not exists quote_prefix text not null default 'DEV';
 alter table public.tenants add column if not exists tax_rate numeric(5,2) not null default 0 check(tax_rate between 0 and 100);
+
+-- Timestamps used by the generic list API.
+alter table public.quote_items add column if not exists created_at timestamptz not null default now();
+alter table public.purchase_items add column if not exists created_at timestamptz not null default now();
