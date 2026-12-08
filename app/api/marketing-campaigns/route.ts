@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const inputSchema = z.object({
  name: z.string().trim().min(2).max(120),
- channel: z.enum(["facebook","instagram","tiktok","whatsapp","google","email","other"]).default("social" as never),
+ channel: z.enum(["facebook","instagram","tiktok","whatsapp","google","email","other"]).default("other"),
  objective: z.enum(["traffic","leads","sales","awareness"]).default("traffic"),
  destination_url: z.string().url().max(2000),
  utm_source: z.string().max(120).optional().nullable(),
