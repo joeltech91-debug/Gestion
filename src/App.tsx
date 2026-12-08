@@ -16,7 +16,8 @@ type Field = { key: string; label: string; type?: string; required?: boolean; op
 
 const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = [
   { key: "sales", label: "Ventes", icon: ShoppingCart, fields: [
-    { key: "reference", label: "Référence", required: true }, { key: "total", label: "Montant total", type: "number", required: true },
+    { key: "reference", label: "Référence", required: true }, { key: "customer_id", label: "Client" },
+    { key: "subtotal", label: "Sous-total", type: "number" }, { key: "discount", label: "Remise", type: "number" }, { key: "total", label: "Montant total", type: "number", required: true },
     { key: "payment_method", label: "Mode de paiement", options: ["cash", "mobile_money", "bank", "card"] },
     { key: "payment_status", label: "Statut", options: ["paid", "pending", "partial", "cancelled"] }, { key: "notes", label: "Notes" }
   ]},
@@ -44,7 +45,7 @@ const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = 
     { key: "expense_date", label: "Date", type: "date" }, { key: "notes", label: "Notes" }
   ]},
   { key: "stock_movements", label: "Mouvements de stock", icon: RefreshCw, fields: [
-    { key: "product_id", label: "Identifiant du produit", required: true }, { key: "movement_type", label: "Type", options: ["in", "out", "adjustment"] },
+    { key: "product_id", label: "Produit", required: true }, { key: "movement_type", label: "Type", options: ["in", "out", "adjustment"] },
     { key: "quantity", label: "Quantité", type: "number", required: true }, { key: "reason", label: "Motif" }, { key: "reference", label: "Référence" }
   ]}
 ];
@@ -114,7 +115,14 @@ export default function App() {
     setAuthBusy(false);
   }
   async function signOut() { await supabase?.auth.signOut(); setSession(false); setProfile(null); setAll({}); }
-  function openCreate() { setForm({}); setEditing(null); setModal(true); }
+  function openCreate() {
+    const defaults: Row = {};
+    if (current?.key === "sales") { defaults.reference = "VTE-" + Date.now().toString().slice(-8); defaults.payment_method = "cash"; defaults.payment_status = "paid"; defaults.subtotal = 0; defaults.discount = 0; defaults.total = 0; }
+    if (current?.key === "expenses") defaults.expense_date = new Date().toISOString().slice(0,10);
+    if (current?.key === "stock_movements") { defaults.movement_type = "in"; defaults.quantity = 1; }
+    if (current?.key === "products") { defaults.unit = "pièce"; defaults.stock_quantity = 0; defaults.alert_threshold = 0; defaults.purchase_price = 0; defaults.selling_price = 0; }
+    setForm(defaults); setEditing(null); setModal(true);
+  }
   function openEdit(row: Row) { setForm({ ...row }); setEditing(row.id); setModal(true); }
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!current) return; setBusy(true); setError("");
@@ -188,7 +196,7 @@ export default function App() {
           <div className="panel data-panel"><div className="toolbar"><div className="searchbox"><Search size={17}/><input placeholder="Rechercher dans les données…" value={query} onChange={e => setQuery(e.target.value)}/></div><button className="btn light" onClick={() => load(current.key).then(setRows)}><RefreshCw size={15}/> Actualiser</button></div>
           {busy ? <p className="subtle">Chargement…</p> : visible.length === 0 ? <div className="empty"><Boxes size={32}/><b>Aucun résultat</b><p>Ajoute ton premier élément ou modifie ta recherche.</p></div> :
             <div className="table-scroll"><table><thead><tr>{current.fields.map(f => <th key={f.key}>{f.label}</th>)}<th>Créé le</th><th>Actions</th></tr></thead><tbody>
-              {visible.map(row => <tr key={row.id}>{current.fields.map(f => <td key={f.key}>{f.key.includes("price") || ["total","amount"].includes(f.key) ? money(row[f.key], currency) : f.key.includes("date") || f.key === "created_at" ? dateLabel(row[f.key]) : ["status","payment_status","payment_method","movement_type"].includes(f.key) ? <span className={"status status-" + (row[f.key] || "default")}>{statusLabel(row[f.key])}</span> : String(row[f.key] ?? "—")}</td>)}<td>{dateLabel(row.created_at)}</td><td><div className="row-actions"><button className="icon-btn" title="Modifier" onClick={() => openEdit(row)}><Pencil size={15}/></button><button className="icon-btn danger" title="Supprimer" onClick={() => remove(row.id)}><Trash2 size={15}/></button></div></td></tr>)}
+              {visible.map(row => <tr key={row.id}>{current.fields.map(f => <td key={f.key}>{f.key === "customer_id" ? ((all.customers || []).find((x: Row) => x.id === row.customer_id)?.name || "Client comptoir") : f.key === "product_id" ? ((all.products || []).find((x: Row) => x.id === row.product_id)?.name || "Produit supprimé") : f.key.includes("price") || ["total","subtotal","discount","amount"].includes(f.key) ? money(row[f.key], currency) : f.key.includes("date") || f.key === "created_at" ? dateLabel(row[f.key]) : ["status","payment_status","payment_method","movement_type"].includes(f.key) ? <span className={"status status-" + (row[f.key] || "default")}>{statusLabel(row[f.key])}</span> : String(row[f.key] ?? "—")}</td>)}<td>{dateLabel(row.created_at)}</td><td><div className="row-actions"><button className="icon-btn" title="Modifier" onClick={() => openEdit(row)}><Pencil size={15}/></button><button className="icon-btn danger" title="Supprimer" onClick={() => remove(row.id)}><Trash2 size={15}/></button></div></td></tr>)}
             </tbody></table></div>}
           <div className="table-foot">{visible.length} élément(s) affiché(s) <span>Limite actuelle : 500 lignes</span></div></div></>}
         {page === "marketing" && <MarketingPage currency={currency}/>}{page === "reports" && <Reports sales={sales} expenses={expenses} products={products} currency={currency} revenue={revenue} costs={costs} chart={chart} maxChart={maxChart} onExport={() => exportCsv(sales, modules[0].fields, "rapport-ventes")}/>}
@@ -198,7 +206,7 @@ export default function App() {
     </section>
     {modal && current && <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}><form className="modal-card" onSubmit={save}>
       <div className="modal-title"><div><p className="kicker">{editing ? "MODIFICATION" : "NOUVEL ENREGISTREMENT"}</p><h2>{editing ? "Modifier" : "Ajouter"} · {current.label}</h2></div><button type="button" className="icon-btn" onClick={() => setModal(false)}><X/></button></div>
-      <div className="form-grid">{current.fields.map(f => <label key={f.key}>{f.label}{f.options ? <select required={f.required} value={form[f.key] || f.options[0]} onChange={e => setForm({ ...form, [f.key]: e.target.value })}>{f.options.map(o => <option key={o} value={o}>{statusLabel(o)}</option>)}</select> : <input required={f.required} type={f.type || "text"} step={f.type === "number" ? "0.001" : undefined} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })}/>}</label>)}</div>
+      <div className="form-grid">{current.fields.map(f => <label key={f.key}>{f.label}{f.key === "customer_id" ? <select value={form.customer_id || ""} onChange={e => setForm({ ...form, customer_id: e.target.value || null })}><option value="">Client comptoir / non renseigné</option>{(all.customers || []).map((x: Row) => <option key={x.id} value={x.id}>{x.name}{x.phone ? " · " + x.phone : ""}</option>)}</select> : f.key === "product_id" ? <select required={f.required} value={form.product_id || ""} onChange={e => setForm({ ...form, product_id: e.target.value })}><option value="">Choisir un produit</option>{(all.products || []).map((x: Row) => <option key={x.id} value={x.id}>{x.name} · Stock : {x.stock_quantity} {x.unit || ""}</option>)}</select> : f.options ? <select required={f.required} value={form[f.key] || f.options[0]} onChange={e => setForm({ ...form, [f.key]: e.target.value })}>{f.options.map(o => <option key={o} value={o}>{statusLabel(o)}</option>)}</select> : <input required={f.required} min={f.type === "number" ? (["total","subtotal","discount","amount","purchase_price","selling_price","stock_quantity","alert_threshold","quantity"].includes(f.key) ? "0" : undefined) : undefined} type={f.type || "text"} step={f.type === "number" ? "0.001" : undefined} value={form[f.key] ?? ""} onChange={e => { const next = { ...form, [f.key]: e.target.value }; if (current.key === "sales" && ["subtotal","discount"].includes(f.key)) next.total = Math.max(0, Number(next.subtotal || 0) - Number(next.discount || 0)); setForm(next); }}/>}</label>)}</div>
       <div className="modal-actions"><button type="button" className="btn light" onClick={() => setModal(false)}>Annuler</button><button className="btn primary" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
     </form></div>}
   </div>;
