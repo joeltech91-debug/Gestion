@@ -73,3 +73,8 @@ Limite actuelle : les indicateurs de campagne sont saisis manuellement/importés
 Exécuter le fichier `supabase/migrations/20261208_sales_workflow.sql` dans Supabase SQL Editor après le schéma initial. Cette migration ajoute les paiements encaissés et la fonction transactionnelle de création de vente. Une vente contient désormais des lignes d'articles; les produits suivis en stock sont débités dans la même transaction. En cas de stock insuffisant, l'ensemble de la vente est annulé. Les articles libres (sans produit du catalogue) sont également acceptés sans mouvement de stock.
 
 La route `POST /api/sales` utilise la session Supabase de l'utilisateur et la fonction SQL sécurisée. `GET /api/sales` retourne aussi les lignes d'articles et les paiements associés. Tester impérativement sur un projet Supabase de staging avant les opérations réelles.
+
+
+## Suivi des clics marketing
+
+Après la migration des ventes, exécuter aussi `supabase/migrations/20261208_marketing_click_tracking.sql`. Les campagnes actives disposent alors d'un lien de suivi de la forme `https://votre-domaine/r/UUID_CAMPAGNE`. Chaque visite sur ce lien est enregistrée côté serveur, le compteur de clics de la campagne est incrémenté, puis le visiteur est redirigé vers l'URL UTM de destination. Les événements conservent le référent et le user-agent, sans stocker l'adresse IP. Seules les campagnes actives sont redirigeables.
