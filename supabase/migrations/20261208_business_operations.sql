@@ -209,3 +209,30 @@ begin
 end $$;
 drop trigger if exists guard_received_purchase_items on public.purchase_items;
 create trigger guard_received_purchase_items before insert or update or delete on public.purchase_items for each row execute function public.guard_received_purchase_items();
+
+-- Réception réservée aux rôles autorisés, même en appelant directement la RPC.
+create or replace function public.receive_purchase(p_purchase_id uuid) returns jsonb
+language plpgsql security invoker set search_path=public
+as $$
+declare v_tenant uuid; v_role text; v_purchase public.purchases%rowtype; v_item record; v_count integer:=0;
+begin
+ select tenant_id,role into v_tenant,v_role from public.profiles where id=auth.uid();
+ if v_tenant is null then raise exception 'Entreprise introuvable.'; end if;
+ if v_role not in ('owner','admin','manager','stock') then raise exception 'Rôle non autorisé pour réceptionner un achat.'; end if;
+ select * into v_purchase from public.purchases where id=p_purchase_id and tenant_id=v_tenant for update;
+ if not found then raise exception 'Commande introuvable.'; end if;
+ if v_purchase.status='received' then raise exception 'Cette commande a déjà été réceptionnée.'; end if;
+ if v_purchase.status='cancelled' then raise exception 'Une commande annulée ne peut pas être réceptionnée.'; end if;
+ for v_item in select * from public.purchase_items where purchase_id=p_purchase_id and tenant_id=v_tenant loop
+  insert into public.stock_movements(tenant_id,product_id,movement_type,quantity,reason,reference)
+  values(v_tenant,v_item.product_id,'in',v_item.quantity,'Réception achat',v_purchase.reference);
+  update public.products set purchase_price=v_item.unit_cost where id=v_item.product_id and tenant_id=v_tenant;
+  v_count:=v_count+1;
+ end loop;
+ if v_count=0 then raise exception 'Ajoute au moins un article avant la réception.'; end if;
+ update public.purchases set status='received',received_at=now() where id=p_purchase_id;
+ return jsonb_build_object('purchase_id',p_purchase_id,'received_lines',v_count,'status','received');
+end;
+$$;
+revoke all on function public.receive_purchase(uuid) from public;
+grant execute on function public.receive_purchase(uuid) to authenticated;
