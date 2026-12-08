@@ -142,3 +142,30 @@ alter table public.tenants add column if not exists tax_rate numeric(5,2) not nu
 -- Timestamps used by the generic list API.
 alter table public.quote_items add column if not exists created_at timestamptz not null default now();
 alter table public.purchase_items add column if not exists created_at timestamptz not null default now();
+
+-- Vérifier les relations inter-entreprises au niveau SQL, pas seulement dans l'interface.
+create or replace function public.validate_business_document_links() returns trigger
+language plpgsql security invoker set search_path=public
+as $$
+begin
+ if tg_table_name='quotes' and new.customer_id is not null and not exists(select 1 from public.customers where id=new.customer_id and tenant_id=new.tenant_id) then
+  raise exception 'Le client du devis doit appartenir à la même entreprise.';
+ elsif tg_table_name='purchases' and new.supplier_id is not null and not exists(select 1 from public.suppliers where id=new.supplier_id and tenant_id=new.tenant_id) then
+  raise exception 'Le fournisseur doit appartenir à la même entreprise.';
+ elsif tg_table_name='quote_items' then
+  if not exists(select 1 from public.quotes where id=new.quote_id and tenant_id=new.tenant_id) then raise exception 'Le devis doit appartenir à la même entreprise.'; end if;
+  if new.product_id is not null and not exists(select 1 from public.products where id=new.product_id and tenant_id=new.tenant_id) then raise exception 'Le produit doit appartenir à la même entreprise.'; end if;
+ elsif tg_table_name='purchase_items' then
+  if not exists(select 1 from public.purchases where id=new.purchase_id and tenant_id=new.tenant_id) then raise exception 'La commande doit appartenir à la même entreprise.'; end if;
+  if not exists(select 1 from public.products where id=new.product_id and tenant_id=new.tenant_id) then raise exception 'Le produit doit appartenir à la même entreprise.'; end if;
+ end if;
+ return new;
+end $$;
+drop trigger if exists validate_quote_links on public.quotes;
+create trigger validate_quote_links before insert or update on public.quotes for each row execute function public.validate_business_document_links();
+drop trigger if exists validate_purchase_links on public.purchases;
+create trigger validate_purchase_links before insert or update on public.purchases for each row execute function public.validate_business_document_links();
+drop trigger if exists validate_quote_item_links on public.quote_items;
+create trigger validate_quote_item_links before insert or update on public.quote_items for each row execute function public.validate_business_document_links();
+drop trigger if exists validate_purchase_item_links on public.purchase_items;
+create trigger validate_purchase_item_links before insert or update on public.purchase_items for each row execute function public.validate_business_document_links();
