@@ -97,7 +97,7 @@ begin
     case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) else null end,
     case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) else null end);
  end if;
- return coalesce(new,old);
+ if tg_op='DELETE' then return old; end if;\n return new;
 end $$;
 do $$
 declare t text;
