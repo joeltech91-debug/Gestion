@@ -251,6 +251,8 @@ begin
  select tenant_id,role into v_tenant,v_role from public.profiles where id=auth.uid();
  if v_tenant is null then raise exception 'Entreprise introuvable.'; end if;
  if v_role not in ('owner','admin','manager','cashier') then raise exception 'Rôle non autorisé pour convertir un devis.'; end if;
+ if p_payment_method not in ('cash','mobile_money','bank','card') then raise exception 'Mode de paiement invalide.'; end if;
+ if nullif(trim(p_sale_reference),'') is null then raise exception 'La référence de vente est obligatoire.'; end if;
  select * into v_quote from public.quotes where id=p_quote_id and tenant_id=v_tenant for update;
  if not found then raise exception 'Devis introuvable.'; end if;
  if v_quote.status<>'accepted' then raise exception 'Seul un devis accepté peut être converti en vente.'; end if;
