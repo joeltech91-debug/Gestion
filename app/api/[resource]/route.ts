@@ -30,7 +30,7 @@ function safeValues(resource: string, input: Record<string, unknown>) {
   const allowed = fields[resource];
   const values: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (allowed.includes(key) && !(resource === "purchases" && key === "status" && value === "received")) values[key] = value;
+    if (allowed.includes(key) && !(resource === "purchases" && key === "status" && value === "received")) {\n      const nullable = ["customer_id","supplier_id","product_id","sale_id","quote_id","purchase_id","due_date","valid_until","expected_date"];\n      values[key] = value === "" && nullable.includes(key) ? null : value;\n    }
   }
   return values;
 }
