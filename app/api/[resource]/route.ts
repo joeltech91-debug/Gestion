@@ -64,6 +64,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ resource:
     const { resource } = await ctx.params;
     const { supabase } = await context(resource);
     const body = await req.json();
+    if (resource === "purchases") { const { data: purchase } = await supabase.from("purchases").select("status").eq("id", body.id).single(); if (purchase?.status === "received") return fail("Une commande réceptionnée ne peut plus être modifiée.", 409); }
+    if (resource === "purchase_items") { const { data: item } = await supabase.from("purchase_items").select("purchase_id").eq("id", body.id).single(); if (item?.purchase_id) { const { data: purchase } = await supabase.from("purchases").select("status").eq("id", item.purchase_id).single(); if (purchase?.status === "received") return fail("Les lignes d'un achat réceptionné sont verrouillées.", 409); } }
     const id = z.string().uuid().safeParse(body.id);
     const parsed = schema.safeParse(body.values);
     if (!id.success || !parsed.success) return fail("Identifiant ou données invalides.");
@@ -79,6 +81,8 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ resource
     const { resource } = await ctx.params;
     const { supabase } = await context(resource);
     const id = z.string().uuid().safeParse(new URL(req.url).searchParams.get("id"));
+    if (id.success && resource === "purchases") { const { data: purchase } = await supabase.from("purchases").select("status").eq("id", id.data).single(); if (purchase?.status === "received") return fail("Une commande réceptionnée ne peut pas être supprimée : utilisez un retour fournisseur.", 409); }
+    if (id.success && resource === "purchase_items") { const { data: item } = await supabase.from("purchase_items").select("purchase_id").eq("id", id.data).single(); if (item?.purchase_id) { const { data: purchase } = await supabase.from("purchases").select("status").eq("id", item.purchase_id).single(); if (purchase?.status === "received") return fail("Les lignes d'un achat réceptionné sont verrouillées.", 409); } }
     if (!id.success) return fail("Identifiant invalide.");
     const { error } = await supabase.from(resource).delete().eq("id", id.data);
     if (error) return fail(error.message);
