@@ -51,7 +51,7 @@ const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = 
 
 const money = (v: unknown, currency = "CDF") => new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v || 0));
 const dateLabel = (v: string) => v ? new Date(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-const statusLabel = (v: string) => ({ paid: "Payée", pending: "En attente", partial: "Partielle", cancelled: "Annulée", draft: "Brouillon", sent: "Envoyée", overdue: "En retard", cash: "Espèces", mobile_money: "Mobile Money", bank: "Banque", card: "Carte", in: "Entrée", out: "Sortie", adjustment: "Ajustement" }[v] || v || "—");
+const statusLabels: Record<string, string> = { paid: "Payée", pending: "En attente", partial: "Partielle", cancelled: "Annulée", draft: "Brouillon", sent: "Envoyée", overdue: "En retard", cash: "Espèces", mobile_money: "Mobile Money", bank: "Banque", card: "Carte", in: "Entrée", out: "Sortie", adjustment: "Ajustement" };\nconst statusLabel = (v: string) => statusLabels[v] || v || "—";
 
 export default function App() {
   const supabase = useMemo(() => { try { return createClient(); } catch { return null; } }, []);
@@ -192,7 +192,7 @@ function exportCsv(rows: Row[], fields: Field[], name: string) {
 function Dashboard({ profile, currency, revenue, costs, pending, sales, expenses, products, lowStock, chart, maxChart, busy, onRefresh, onNavigate }: any) {
   const profit = revenue - costs;
   return <>
-    <div className="page-heading"><div><p className="kicker">MARDI · PILOTAGE DE VOTRE ACTIVITÉ</p><h1>Bonjour{profile?.full_name ? ", " + profile.full_name.split(" ")[0] : ""} 👋</h1><p className="subtle">Voici ce qui se passe dans votre entreprise aujourd'hui.</p></div><button className="btn light" onClick={onRefresh}><RefreshCw size={15}/> {busy ? "Actualisation…" : "Actualiser"}</button></div>
+    <div className="page-heading"><div><p className="kicker">{new Date().toLocaleDateString("fr-FR", { weekday: "long" }).toUpperCase()} · PILOTAGE DE VOTRE ACTIVITÉ</p><h1>Bonjour{profile?.full_name ? ", " + profile.full_name.split(" ")[0] : ""} 👋</h1><p className="subtle">Voici ce qui se passe dans votre entreprise aujourd'hui.</p></div><button className="btn light" onClick={onRefresh}><RefreshCw size={15}/> {busy ? "Actualisation…" : "Actualiser"}</button></div>
     <div className="metric-grid">
       <Metric icon={CircleDollarSign} label="Chiffre d'affaires" value={money(revenue, currency)} tone="purple" note="Total des ventes enregistrées"/>
       <Metric icon={ArrowDownRight} label="Dépenses" value={money(costs, currency)} tone="orange" note="Dépenses enregistrées"/>
