@@ -141,7 +141,9 @@ export default function App() {
   function openCreate() {
     const defaults: Row = {};
     if (current?.key === "sales") { defaults.reference = "VTE-" + Date.now().toString().slice(-8); defaults.payment_method = "cash"; defaults.discount = 0; defaults.notes = ""; setSaleLines([{ product_id: "", description: "", quantity: 1, unit_price: 0 }]); setInitialPayment("0"); }
-    if (current?.key === "purchases") { defaults.reference = "ACH-" + Date.now().toString().slice(-8); defaults.status = "draft"; defaults.purchase_date = new Date().toISOString().slice(0,10); defaults.subtotal = 0; defaults.total = 0; }\n    if (current?.key === "quotes") { defaults.reference = "DEV-" + Date.now().toString().slice(-8); defaults.status = "draft"; defaults.subtotal = 0; defaults.discount = 0; defaults.total = 0; }\n    if (current?.key === "expenses") defaults.expense_date = new Date().toISOString().slice(0,10);
+    if (current?.key === "purchases") { defaults.reference = "ACH-" + Date.now().toString().slice(-8); defaults.status = "draft"; defaults.purchase_date = new Date().toISOString().slice(0,10); defaults.subtotal = 0; defaults.total = 0; }
+    if (current?.key === "quotes") { defaults.reference = "DEV-" + Date.now().toString().slice(-8); defaults.status = "draft"; defaults.subtotal = 0; defaults.discount = 0; defaults.total = 0; }
+    if (current?.key === "expenses") defaults.expense_date = new Date().toISOString().slice(0,10);
     if (current?.key === "stock_movements") { defaults.movement_type = "in"; defaults.quantity = 1; }
     if (current?.key === "products") { defaults.unit = "pièce"; defaults.stock_quantity = 0; defaults.alert_threshold = 0; defaults.purchase_price = 0; defaults.selling_price = 0; }
     setForm(defaults); setEditing(null); setModal(true);
@@ -224,7 +226,8 @@ export default function App() {
             </tbody></table></div>}
           <div className="table-foot">{visible.length} élément(s) affiché(s) <span>Limite actuelle : 500 lignes</span></div></div></>}
         {page === "marketing" && <MarketingPage currency={currency}/>}{page === "reports" && <Reports sales={sales} expenses={expenses} products={products} currency={currency} revenue={revenue} costs={costs} chart={chart} maxChart={maxChart} onExport={() => exportCsv(sales, modules[0].fields, "rapport-ventes")}/>}
-        {page === "settings" && <SettingsPage profile={profile} currency={currency}/>}\n        {page === "audit" && <AuditPage/>}
+        {page === "settings" && <SettingsPage profile={profile} currency={currency}/>}
+        {page === "audit" && <AuditPage/>}
         <footer>© {new Date().getFullYear()} Gestion Pro Africa · Conçu pour les entreprises africaines.</footer>
       </main>
     </section>
