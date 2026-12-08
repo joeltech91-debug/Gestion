@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ resource: 
     const parsed = schema.safeParse(await req.json());
     if (!parsed.success) return fail("Données invalides.");
     const values = safeValues(resource, parsed.data);
-    if (resource === "sales") values.created_by = user.id;
+    if (["sales","quotes","purchases"].includes(resource)) values.created_by = user.id;
     const { data, error } = await supabase.from(resource).insert({ ...values, tenant_id: tenantId }).select("*").single();
     if (error) return fail(error.message);
     return NextResponse.json({ data }, { status: 201 });
