@@ -52,7 +52,7 @@ const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = 
   ]},
   { key: "purchases", label: "Achats & approvisionnements", icon: Truck, fields: [
     { key: "reference", label: "Référence achat", required: true }, { key: "supplier_id", label: "Fournisseur" },
-    { key: "status", label: "Statut", options: ["draft","ordered","received","cancelled"] },
+    { key: "status", label: "Statut", options: ["draft","ordered","cancelled"] },
     { key: "subtotal", label: "Sous-total", type: "number" }, { key: "total", label: "Total", type: "number" },
     { key: "purchase_date", label: "Date d'achat", type: "date" }, { key: "expected_date", label: "Livraison prévue", type: "date" }, { key: "notes", label: "Notes" }
   ]},
