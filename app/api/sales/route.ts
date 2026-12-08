@@ -52,3 +52,10 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ data }, { status: 201 });
 }
+
+export async function PATCH() {
+  return NextResponse.json({ error: "Une vente validée n'est pas modifiable directement. Enregistre un encaissement complémentaire ou contacte l'administrateur pour une correction tracée." }, { status: 409 });
+}
+export async function DELETE() {
+  return NextResponse.json({ error: "La suppression directe des ventes est désactivée pour préserver l'historique et les mouvements de stock." }, { status: 409 });
+}
