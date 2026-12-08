@@ -180,3 +180,5 @@ drop policy if exists "marketing campaigns tenant isolation" on public.marketing
 create policy "marketing campaigns tenant isolation" on public.marketing_campaigns
  for all using (tenant_id = public.current_tenant_id())
  with check (tenant_id = public.current_tenant_id());
+
+grant select, insert, update, delete on public.marketing_campaigns to authenticated;
