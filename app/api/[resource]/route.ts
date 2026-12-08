@@ -2,51 +2,86 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
-const resources = ["products", "customers", "suppliers", "sales", "expenses", "invoices", "stock_movements"] as const;
-const createSchema = z.record(z.string(), z.unknown());
-function fail(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
-async function table(resource: string) {
-  if (!resources.includes(resource as typeof resources[number])) throw new Error("Ressource inconnue.");
+const fields: Record<string, string[]> = {
+  products: ["name","sku","description","category","unit","purchase_price","selling_price","stock_quantity","alert_threshold","is_active"],
+  customers: ["name","phone","email","address","notes"],
+  suppliers: ["name","phone","email","address","notes"],
+  sales: ["customer_id","reference","subtotal","discount","total","payment_method","payment_status","notes"],
+  expenses: ["label","category","amount","payment_method","notes","expense_date"],
+  invoices: ["sale_id","reference","status","due_date","issued_at"],
+  stock_movements: ["product_id","movement_type","quantity","reason","reference"]
+};
+const schema = z.record(z.string(), z.unknown());
+const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
+async function context(resource: string) {
+  if (!Object.hasOwn(fields, resource)) throw new Error("UNKNOWN_RESOURCE");
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) throw new Error("UNAUTHENTICATED");
-  return { supabase, user };
+  const { data: profile, error } = await supabase.from("profiles").select("tenant_id,role").eq("id", user.id).single();
+  if (error || !profile?.tenant_id) throw new Error("TENANT_REQUIRED");
+  return { supabase, user, tenantId: profile.tenant_id, role: profile.role };
+}
+function safeValues(resource: string, input: Record<string, unknown>) {
+  const allowed = fields[resource];
+  const values: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (allowed.includes(key)) values[key] = value;
+  }
+  return values;
+}
+function errorResponse(e: unknown) {
+  const message = e instanceof Error ? e.message : "";
+  if (message === "UNAUTHENTICATED") return fail("Connexion requise.", 401);
+  if (message === "TENANT_REQUIRED") return fail("Aucune entreprise n'est associée à ce compte. Configure le profil Supabase.", 403);
+  if (message === "UNKNOWN_RESOURCE") return fail("Ressource inconnue.", 404);
+  return fail("Une erreur est survenue lors du traitement.", 400);
 }
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ resource: string }> }) {
   try {
-    const { resource } = await ctx.params; const { supabase } = await table(resource);
+    const { resource } = await ctx.params;
+    const { supabase } = await context(resource);
     const { data, error } = await supabase.from(resource).select("*").order("created_at", { ascending: false }).limit(500);
-    if (error) return fail(error.message, 400);
+    if (error) return fail(error.message);
     return NextResponse.json({ data });
-  } catch (e) { return fail(e instanceof Error && e.message === "UNAUTHENTICATED" ? "Connexion requise." : "Impossible de charger les données.", e instanceof Error && e.message === "UNAUTHENTICATED" ? 401 : 400); }
+  } catch (e) { return errorResponse(e); }
 }
 export async function POST(req: NextRequest, ctx: { params: Promise<{ resource: string }> }) {
   try {
-    const { resource } = await ctx.params; const { supabase } = await table(resource);
-    const parsed = createSchema.safeParse(await req.json()); if (!parsed.success) return fail("Données invalides.");
-    const { data, error } = await supabase.from(resource).insert(parsed.data).select("*").single();
-    if (error) return fail(error.message, 400);
+    const { resource } = await ctx.params;
+    const { supabase, user, tenantId } = await context(resource);
+    const parsed = schema.safeParse(await req.json());
+    if (!parsed.success) return fail("Données invalides.");
+    const values = safeValues(resource, parsed.data);
+    if (resource === "sales") values.created_by = user.id;
+    const { data, error } = await supabase.from(resource).insert({ ...values, tenant_id: tenantId }).select("*").single();
+    if (error) return fail(error.message);
     return NextResponse.json({ data }, { status: 201 });
-  } catch (e) { return fail(e instanceof Error && e.message === "UNAUTHENTICATED" ? "Connexion requise." : "Requête invalide.", e instanceof Error && e.message === "UNAUTHENTICATED" ? 401 : 400); }
+  } catch (e) { return errorResponse(e); }
 }
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ resource: string }> }) {
   try {
-    const { resource } = await ctx.params; const { supabase } = await table(resource);
-    const body = await req.json(); const id = z.string().uuid().safeParse(body.id);
-    if (!id.success) return fail("Identifiant invalide.");
-    const parsed = createSchema.safeParse(body.values); if (!parsed.success) return fail("Données invalides.");
-    const { id: _id, tenant_id: _tenant, created_at: _created, ...values } = parsed.data as Record<string, unknown>;
+    const { resource } = await ctx.params;
+    const { supabase } = await context(resource);
+    const body = await req.json();
+    const id = z.string().uuid().safeParse(body.id);
+    const parsed = schema.safeParse(body.values);
+    if (!id.success || !parsed.success) return fail("Identifiant ou données invalides.");
+    const values = safeValues(resource, parsed.data);
+    if (!Object.keys(values).length) return fail("Aucun champ modifiable fourni.");
     const { data, error } = await supabase.from(resource).update(values).eq("id", id.data).select("*").single();
-    if (error) return fail(error.message, 400);
+    if (error) return fail(error.message);
     return NextResponse.json({ data });
-  } catch (e) { return fail(e instanceof Error && e.message === "UNAUTHENTICATED" ? "Connexion requise." : "Requête invalide.", e instanceof Error && e.message === "UNAUTHENTICATED" ? 401 : 400); }
+  } catch (e) { return errorResponse(e); }
 }
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ resource: string }> }) {
   try {
-    const { resource } = await ctx.params; const { supabase } = await table(resource);
-    const id = new URL(req.url).searchParams.get("id"); if (!id || !z.string().uuid().safeParse(id).success) return fail("Identifiant invalide.");
-    const { error } = await supabase.from(resource).delete().eq("id", id);
-    if (error) return fail(error.message, 400);
+    const { resource } = await ctx.params;
+    const { supabase } = await context(resource);
+    const id = z.string().uuid().safeParse(new URL(req.url).searchParams.get("id"));
+    if (!id.success) return fail("Identifiant invalide.");
+    const { error } = await supabase.from(resource).delete().eq("id", id.data);
+    if (error) return fail(error.message);
     return NextResponse.json({ success: true });
-  } catch (e) { return fail(e instanceof Error && e.message === "UNAUTHENTICATED" ? "Connexion requise." : "Requête invalide.", e instanceof Error && e.message === "UNAUTHENTICATED" ? 401 : 400); }
+  } catch (e) { return errorResponse(e); }
 }
