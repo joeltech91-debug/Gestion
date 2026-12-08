@@ -66,3 +66,10 @@ L'inscription utilise les métadonnées Supabase Auth pour créer le tenant et l
 Le tableau de bord inclut un espace de suivi des campagnes marketing : canal (Facebook, Instagram, TikTok, WhatsApp, Google, email), objectif, URL de destination avec paramètres UTM, budget, dépenses, impressions, clics, conversions, revenu attribué, CTR et ROAS estimé. Les données sont isolées par entreprise via RLS Supabase. Pour activer ce module sur un projet déjà initialisé, exécuter à nouveau le fichier `supabase/schema.sql` dans Supabase SQL Editor afin de créer la table additive `marketing_campaigns` et sa politique RLS.
 
 Limite actuelle : les indicateurs de campagne sont saisis manuellement/importés par l'utilisateur. Le tracking automatique des clics, les conversions côté boutique et les connexions OAuth aux comptes Meta/Google ne sont pas encore implémentés.
+
+
+## Vente avec articles et paiements (migration additive)
+
+Exécuter le fichier `supabase/migrations/20261208_sales_workflow.sql` dans Supabase SQL Editor après le schéma initial. Cette migration ajoute les paiements encaissés et la fonction transactionnelle de création de vente. Une vente contient désormais des lignes d'articles; les produits suivis en stock sont débités dans la même transaction. En cas de stock insuffisant, l'ensemble de la vente est annulé. Les articles libres (sans produit du catalogue) sont également acceptés sans mouvement de stock.
+
+La route `POST /api/sales` utilise la session Supabase de l'utilisateur et la fonction SQL sécurisée. `GET /api/sales` retourne aussi les lignes d'articles et les paiements associés. Tester impérativement sur un projet Supabase de staging avant les opérations réelles.
