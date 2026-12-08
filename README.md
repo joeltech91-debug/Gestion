@@ -10,7 +10,7 @@ SaaS de gestion commerciale multi-entreprise pour les PME francophones d'Afrique
 - Catalogue produits, quantités, seuils d'alerte et mouvements de stock.
 - Gestion des clients et fournisseurs.
 - Enregistrement et suivi des ventes et de leurs statuts de paiement.
-- Gestion des dépenses et des factures.
+- Gestion des dépenses et des factures.\n- Devis avec lignes détaillées et suivi de statut.\n- Achats fournisseurs, lignes d’approvisionnement et réception avec entrée automatique en stock.\n- Journal d’activité horodaté pour tracer les créations, modifications et suppressions.\n- Paramètres de facturation préparés : coordonnées entreprise, numéro fiscal, préfixes de documents et taux de taxe.
 - Rapports synthétiques et export CSV.
 - Création, modification, suppression et recherche des enregistrements.
 - Interface responsive ordinateur/mobile, en français et avec devise d'entreprise (CDF par défaut).
@@ -94,3 +94,15 @@ Sur un projet Supabase existant, sauvegarder la base puis exécuter dans cet ord
 4. `supabase/migrations/20261208_marketing_click_tracking.sql` (liens de campagne et événements de clic).
 
 Les ventes validées ne peuvent pas être modifiées ni supprimées directement, afin de protéger les paiements et le stock. Pour les corrections, il faudra ajouter un processus d'avoir/annulation audité.
+
+
+## Achats, devis et traçabilité (migration additive)
+
+Pour activer les nouvelles fonctions, exécuter `supabase/migrations/20261208_business_operations.sql` après les migrations précédentes.
+
+- **Devis** : créer un devis, puis ajouter ses lignes dans « Lignes de devis ». Le statut peut être suivi de brouillon à envoyé, accepté, refusé ou converti. Les montants de lignes sont calculés automatiquement dans le formulaire.
+- **Achats** : créer une commande fournisseur, ajouter ses lignes dans « Lignes d'achat », puis utiliser l'action de réception sur la commande. La fonction SQL ajoute les quantités reçues au stock et met à jour le coût d'achat du produit dans une transaction. Une commande réceptionnée et ses lignes sont verrouillées pour éviter les doubles entrées de stock.
+- **Journal d'activité** : les opérations sur les produits, contacts, ventes, dépenses, factures, mouvements de stock, devis et achats sont historisées. Le journal est consultable en lecture seule depuis le menu.
+- **Paramètres entreprise** : la migration ajoute les champs de coordonnées, numéro fiscal, préfixes de facture/devis et taux de taxe. L'écran de configuration et les modèles PDF doivent encore être reliés à ces champs.
+
+Les devis ne sont pas encore convertibles automatiquement en ventes, les achats ne gèrent pas encore les paiements fournisseurs, les retours/avoirs et la facturation fiscale restent à développer. La réception d'achat exige d'avoir créé les lignes d'achat avant de cliquer sur « Réceptionner ». Appliquer la migration sur une base de staging et tester les scénarios de stock avant la production.
