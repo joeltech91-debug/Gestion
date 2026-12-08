@@ -103,7 +103,7 @@ end $$;
 do $$
 declare t text;
 begin
- foreach t in array array['products','customers','suppliers','sales','expenses','invoices','stock_movements','quotes','purchases'] loop
+ foreach t in array array['products','customers','suppliers','sales','expenses','invoices','stock_movements','quotes','quote_items','purchases','purchase_items'] loop
   execute format('drop trigger if exists audit_%I on public.%I',t,t);
   execute format('create trigger audit_%I after insert or update or delete on public.%I for each row execute function public.write_audit_log()',t,t);
  end loop;
