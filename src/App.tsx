@@ -41,7 +41,7 @@ const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = 
   ]},
   { key: "quotes", label: "Devis", icon: FileText, fields: [
     { key: "reference", label: "Référence devis", required: true }, { key: "customer_id", label: "Client" },
-    { key: "status", label: "Statut", options: ["draft","sent","accepted","rejected","expired","converted"] },
+    { key: "status", label: "Statut", options: ["draft","sent","accepted","rejected","expired"] },
     { key: "subtotal", label: "Sous-total", type: "number" }, { key: "discount", label: "Remise", type: "number" }, { key: "total", label: "Total", type: "number" },
     { key: "valid_until", label: "Valide jusqu'au", type: "date" }, { key: "notes", label: "Notes" }
   ]},
