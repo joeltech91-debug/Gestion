@@ -150,3 +150,33 @@ drop trigger if exists on_auth_user_created_gestion on auth.users;
 create trigger on_auth_user_created_gestion
 after insert on auth.users
 for each row execute function public.handle_new_user();
+
+
+-- Module marketing : campagnes, budgets, attribution et indicateurs saisis/importés.
+create table if not exists public.marketing_campaigns (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ name text not null,
+ channel text not null default 'social',
+ objective text not null default 'traffic',
+ destination_url text not null,
+ utm_source text,
+ utm_medium text,
+ utm_campaign text,
+ budget numeric(14,2) not null default 0 check (budget >= 0),
+ spend numeric(14,2) not null default 0 check (spend >= 0),
+ impressions bigint not null default 0 check (impressions >= 0),
+ clicks bigint not null default 0 check (clicks >= 0),
+ conversions bigint not null default 0 check (conversions >= 0),
+ revenue numeric(14,2) not null default 0 check (revenue >= 0),
+ status text not null default 'draft' check (status in ('draft','active','paused','completed')),
+ start_date date,
+ end_date date,
+ created_at timestamptz not null default now()
+);
+create index if not exists marketing_campaigns_tenant_date_idx on public.marketing_campaigns(tenant_id, created_at desc);
+alter table public.marketing_campaigns enable row level security;
+drop policy if exists "marketing campaigns tenant isolation" on public.marketing_campaigns;
+create policy "marketing campaigns tenant isolation" on public.marketing_campaigns
+ for all using (tenant_id = public.current_tenant_id())
+ with check (tenant_id = public.current_tenant_id());
