@@ -100,7 +100,7 @@ Les ventes validées ne peuvent pas être modifiées ni supprimées directement,
 
 Pour activer les nouvelles fonctions, exécuter `supabase/migrations/20261208_business_operations.sql` après les migrations précédentes.
 
-- **Devis** : créer un devis, puis ajouter ses lignes dans « Lignes de devis ». Le statut peut être suivi de brouillon à envoyé, accepté, refusé ou converti. Les montants de lignes sont calculés automatiquement dans le formulaire.
+- **Devis** : créer un devis, puis ajouter ses lignes dans « Lignes de devis ». Le statut peut être suivi de brouillon à envoyé, accepté, refusé ou converti. Les montants de lignes et le total du devis sont recalculés automatiquement. Un devis accepté peut être converti en vente : le stock est contrôlé et débité dans la même transaction, puis le devis passe à « converti ».
 - **Achats** : créer une commande fournisseur, ajouter ses lignes dans « Lignes d'achat », puis utiliser l'action de réception sur la commande. La fonction SQL ajoute les quantités reçues au stock et met à jour le coût d'achat du produit dans une transaction. Une commande réceptionnée et ses lignes sont verrouillées pour éviter les doubles entrées de stock.
 - **Journal d'activité** : les opérations sur les produits, contacts, ventes, dépenses, factures, mouvements de stock, devis et achats sont historisées. Le journal est consultable en lecture seule depuis le menu.
 - **Paramètres entreprise** : la migration ajoute les champs de coordonnées, numéro fiscal, préfixes de facture/devis et taux de taxe. L'écran de configuration et les modèles PDF doivent encore être reliés à ces champs.
