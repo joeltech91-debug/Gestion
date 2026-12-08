@@ -1,0 +1,140 @@
+-- Gestion Pro Africa: achats, devis, journal d'audit et paramètres métier.
+-- Migration additive. Sauvegarder la base avant exécution.
+create table if not exists public.quotes (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ customer_id uuid references public.customers(id) on delete set null,
+ reference text not null,
+ status text not null default 'draft' check(status in ('draft','sent','accepted','rejected','expired','converted')),
+ subtotal numeric(14,2) not null default 0 check(subtotal >= 0),
+ discount numeric(14,2) not null default 0 check(discount >= 0),
+ total numeric(14,2) not null default 0 check(total >= 0),
+ valid_until date,
+ notes text,
+ created_by uuid references auth.users(id),
+ created_at timestamptz not null default now(),
+ unique(tenant_id,reference),
+ check(discount <= subtotal)
+);
+create table if not exists public.quote_items (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ quote_id uuid not null references public.quotes(id) on delete cascade,
+ product_id uuid references public.products(id) on delete set null,
+ description text not null,
+ quantity numeric(14,3) not null check(quantity > 0),
+ unit_price numeric(14,2) not null check(unit_price >= 0),
+ line_total numeric(14,2) not null check(line_total >= 0)
+);
+create table if not exists public.purchases (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ supplier_id uuid references public.suppliers(id) on delete set null,
+ reference text not null,
+ status text not null default 'draft' check(status in ('draft','ordered','received','cancelled')),
+ subtotal numeric(14,2) not null default 0 check(subtotal >= 0),
+ total numeric(14,2) not null default 0 check(total >= 0),
+ purchase_date date not null default current_date,
+ expected_date date,
+ notes text,
+ created_by uuid references auth.users(id),
+ received_at timestamptz,
+ created_at timestamptz not null default now(),
+ unique(tenant_id,reference)
+);
+create table if not exists public.purchase_items (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ purchase_id uuid not null references public.purchases(id) on delete cascade,
+ product_id uuid not null references public.products(id) on delete restrict,
+ description text not null,
+ quantity numeric(14,3) not null check(quantity > 0),
+ unit_cost numeric(14,2) not null check(unit_cost >= 0),
+ line_total numeric(14,2) not null check(line_total >= 0)
+);
+create table if not exists public.audit_logs (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ actor_id uuid references auth.users(id) on delete set null,
+ table_name text not null,
+ record_id uuid,
+ action text not null check(action in ('INSERT','UPDATE','DELETE')),
+ before_data jsonb,
+ after_data jsonb,
+ created_at timestamptz not null default now()
+);
+create index if not exists quotes_tenant_date_idx on public.quotes(tenant_id,created_at desc);
+create index if not exists purchases_tenant_date_idx on public.purchases(tenant_id,purchase_date desc);
+create index if not exists audit_logs_tenant_date_idx on public.audit_logs(tenant_id,created_at desc);
+alter table public.quotes enable row level security;
+alter table public.quote_items enable row level security;
+alter table public.purchases enable row level security;
+alter table public.purchase_items enable row level security;
+alter table public.audit_logs enable row level security;
+do $$
+declare t text;
+begin
+ foreach t in array array['quotes','quote_items','purchases','purchase_items'] loop
+  execute format('drop policy if exists "tenant isolation %s" on public.%I',t,t);
+  execute format('create policy "tenant isolation %s" on public.%I for all using (tenant_id=public.current_tenant_id()) with check (tenant_id=public.current_tenant_id())',t,t);
+ end loop;
+end $$;
+drop policy if exists "audit log read tenant" on public.audit_logs;
+create policy "audit log read tenant" on public.audit_logs for select using (tenant_id=public.current_tenant_id());
+grant select,insert,update,delete on public.quotes,public.quote_items,public.purchases,public.purchase_items to authenticated;
+grant select on public.audit_logs to authenticated;
+
+create or replace function public.write_audit_log() returns trigger
+language plpgsql security definer set search_path=public
+as $$
+declare v_tenant uuid; v_id uuid;
+begin
+ v_tenant := coalesce((to_jsonb(new)->>'tenant_id')::uuid,(to_jsonb(old)->>'tenant_id')::uuid);
+ v_id := coalesce((to_jsonb(new)->>'id')::uuid,(to_jsonb(old)->>'id')::uuid);
+ if v_tenant is not null then
+  insert into public.audit_logs(tenant_id,actor_id,table_name,record_id,action,before_data,after_data)
+  values(v_tenant,auth.uid(),tg_table_name,v_id,tg_op,
+    case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) else null end,
+    case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) else null end);
+ end if;
+ return coalesce(new,old);
+end $$;
+do $$
+declare t text;
+begin
+ foreach t in array array['products','customers','suppliers','sales','expenses','invoices','stock_movements','quotes','purchases'] loop
+  execute format('drop trigger if exists audit_%I on public.%I',t,t);
+  execute format('create trigger audit_%I after insert or update or delete on public.%I for each row execute function public.write_audit_log()',t,t);
+ end loop;
+end $$;
+
+create or replace function public.receive_purchase(p_purchase_id uuid) returns jsonb
+language plpgsql security invoker set search_path=public
+as $$
+declare v_tenant uuid; v_purchase public.purchases%rowtype; v_item record; v_count integer:=0;
+begin
+ select tenant_id into v_tenant from public.profiles where id=auth.uid();
+ if v_tenant is null then raise exception 'Entreprise introuvable.'; end if;
+ select * into v_purchase from public.purchases where id=p_purchase_id and tenant_id=v_tenant for update;
+ if not found then raise exception 'Commande introuvable.'; end if;
+ if v_purchase.status='received' then raise exception 'Cette commande a déjà été réceptionnée.'; end if;
+ if v_purchase.status='cancelled' then raise exception 'Une commande annulée ne peut pas être réceptionnée.'; end if;
+ for v_item in select * from public.purchase_items where purchase_id=p_purchase_id and tenant_id=v_tenant loop
+  insert into public.stock_movements(tenant_id,product_id,movement_type,quantity,reason,reference)
+  values(v_tenant,v_item.product_id,'in',v_item.quantity,'Réception achat',v_purchase.reference);
+  update public.products set purchase_price=v_item.unit_cost where id=v_item.product_id and tenant_id=v_tenant;
+  v_count:=v_count+1;
+ end loop;
+ if v_count=0 then raise exception 'Ajoute au moins un article avant la réception.'; end if;
+ update public.purchases set status='received',received_at=now() where id=p_purchase_id;
+ return jsonb_build_object('purchase_id',p_purchase_id,'received_lines',v_count,'status','received');
+end $$;
+grant execute on function public.receive_purchase(uuid) to authenticated;
+
+alter table public.tenants add column if not exists phone text;
+alter table public.tenants add column if not exists email text;
+alter table public.tenants add column if not exists address text;
+alter table public.tenants add column if not exists tax_number text;
+alter table public.tenants add column if not exists invoice_prefix text not null default 'FAC';
+alter table public.tenants add column if not exists quote_prefix text not null default 'DEV';
+alter table public.tenants add column if not exists tax_rate numeric(5,2) not null default 0 check(tax_rate between 0 and 100);
