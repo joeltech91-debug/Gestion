@@ -169,3 +169,42 @@ drop trigger if exists validate_quote_item_links on public.quote_items;
 create trigger validate_quote_item_links before insert or update on public.quote_items for each row execute function public.validate_business_document_links();
 drop trigger if exists validate_purchase_item_links on public.purchase_items;
 create trigger validate_purchase_item_links before insert or update on public.purchase_items for each row execute function public.validate_business_document_links();
+
+-- Les totaux des documents sont recalculés depuis leurs lignes.
+create or replace function public.recalculate_business_document_total() returns trigger
+language plpgsql security invoker set search_path=public
+as $$
+declare v_parent uuid; v_tenant uuid; v_subtotal numeric(14,2); v_discount numeric(14,2);
+begin
+ if tg_table_name='quote_items' then
+  v_parent:=coalesce(new.quote_id,old.quote_id); v_tenant:=coalesce(new.tenant_id,old.tenant_id);
+  select coalesce(sum(line_total),0) into v_subtotal from public.quote_items where quote_id=v_parent and tenant_id=v_tenant;
+  select discount into v_discount from public.quotes where id=v_parent and tenant_id=v_tenant;
+  update public.quotes set subtotal=v_subtotal,total=greatest(0,v_subtotal-coalesce(v_discount,0)) where id=v_parent and tenant_id=v_tenant;
+ else
+  v_parent:=coalesce(new.purchase_id,old.purchase_id); v_tenant:=coalesce(new.tenant_id,old.tenant_id);
+  select coalesce(sum(line_total),0) into v_subtotal from public.purchase_items where purchase_id=v_parent and tenant_id=v_tenant;
+  update public.purchases set subtotal=v_subtotal,total=v_subtotal where id=v_parent and tenant_id=v_tenant;
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end $$;
+drop trigger if exists quote_items_recalculate on public.quote_items;
+create trigger quote_items_recalculate after insert or update or delete on public.quote_items for each row execute function public.recalculate_business_document_total();
+drop trigger if exists purchase_items_recalculate on public.purchase_items;
+create trigger purchase_items_recalculate after insert or update or delete on public.purchase_items for each row execute function public.recalculate_business_document_total();
+
+create or replace function public.guard_received_purchase_items() returns trigger
+language plpgsql security invoker set search_path=public
+as $$
+declare v_purchase uuid;
+begin
+ v_purchase:=case when tg_op='DELETE' then old.purchase_id else new.purchase_id end;
+ if exists(select 1 from public.purchases where id=v_purchase and status='received') then
+  raise exception 'Les lignes d'un achat réceptionné sont verrouillées.';
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end $$;
+drop trigger if exists guard_received_purchase_items on public.purchase_items;
+create trigger guard_received_purchase_items before update or delete on public.purchase_items for each row execute function public.guard_received_purchase_items();
