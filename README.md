@@ -65,7 +65,7 @@ L'inscription utilise les métadonnées Supabase Auth pour créer le tenant et l
 
 Le tableau de bord inclut un espace de suivi des campagnes marketing : canal (Facebook, Instagram, TikTok, WhatsApp, Google, email), objectif, URL de destination avec paramètres UTM, budget, dépenses, impressions, clics, conversions, revenu attribué, CTR et ROAS estimé. Les données sont isolées par entreprise via RLS Supabase. Pour activer ce module sur un projet déjà initialisé, exécuter à nouveau le fichier `supabase/schema.sql` dans Supabase SQL Editor afin de créer la table additive `marketing_campaigns` et sa politique RLS.
 
-Limite actuelle : les indicateurs de campagne sont saisis manuellement/importés par l'utilisateur. Le tracking automatique des clics, les conversions côté boutique et les connexions OAuth aux comptes Meta/Google ne sont pas encore implémentés.
+Limite actuelle : les clics sur les liens de suivi Gestion Pro sont comptabilisés automatiquement. Les impressions, dépenses publicitaires, conversions et revenus attribués restent saisis/importés manuellement. Les conversions côté boutique et les connexions OAuth aux comptes Meta/Google ne sont pas encore implémentées.
 
 
 ## Vente avec articles et paiements (migration additive)
@@ -83,3 +83,14 @@ Après la migration des ventes, exécuter aussi `supabase/migrations/20261208_ma
 ### Encaissements partiels
 
 Après `20261208_sales_workflow.sql`, exécuter `supabase/migrations/20261208_add_sale_payment_rpc.sql`. L'écran des ventes permet ensuite d'enregistrer un nouvel encaissement sur une vente en attente ou partiellement payée. Le serveur vérifie le solde restant, interdit les surpaiements et met à jour le statut de paiement dans une transaction. Le bouton rapide actuel enregistre le paiement en espèces; les autres modes restent disponibles via l'API.
+
+
+## Ordre des migrations à appliquer
+
+Sur un projet Supabase existant, sauvegarder la base puis exécuter dans cet ordre dans SQL Editor :
+1. `supabase/schema.sql` (schéma principal et table marketing).
+2. `supabase/migrations/20261208_sales_workflow.sql` (lignes de vente et table des encaissements).
+3. `supabase/migrations/20261208_add_sale_payment_rpc.sql` (encaissements complémentaires).
+4. `supabase/migrations/20261208_marketing_click_tracking.sql` (liens de campagne et événements de clic).
+
+Les ventes validées ne peuvent pas être modifiées ni supprimées directement, afin de protéger les paiements et le stock. Pour les corrections, il faudra ajouter un processus d'avoir/annulation audité.
