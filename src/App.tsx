@@ -151,7 +151,7 @@ export default function App() {
   const revenue = sales.filter(s => s.payment_status !== "cancelled").reduce((n, s) => n + Number(s.total || 0), 0);
   const costs = expenses.reduce((n, x) => n + Number(x.amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_quantity || 0) <= Number(p.alert_threshold || 0));
-  const pending = sales.filter(s => ["pending", "partial"].includes(s.payment_status)).reduce((n, s) => n + Number(s.total || 0), 0);
+  const pending = sales.filter(s => ["pending", "partial"].includes(s.payment_status)).reduce((n, s) => n + Math.max(0, Number(s.total || 0) - (s.sale_payments || []).reduce((paid: number, p: Row) => paid + Number(p.amount || 0), 0)), 0);
   const chart = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toDateString();
     const value = sales.filter(s => new Date(s.created_at).toDateString() === key).reduce((n, s) => n + Number(s.total || 0), 0);
