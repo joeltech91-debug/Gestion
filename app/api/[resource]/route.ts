@@ -9,7 +9,11 @@ const fields: Record<string, string[]> = {
   sales: ["customer_id","reference","subtotal","discount","total","payment_method","payment_status","notes"],
   expenses: ["label","category","amount","payment_method","notes","expense_date"],
   invoices: ["sale_id","reference","status","due_date","issued_at"],
-  stock_movements: ["product_id","movement_type","quantity","reason","reference"],\n  quotes: ["customer_id","reference","status","subtotal","discount","total","valid_until","notes"],\n  quote_items: ["quote_id","product_id","description","quantity","unit_price","line_total"],\n  purchases: ["supplier_id","reference","status","subtotal","total","purchase_date","expected_date","notes"],\n  purchase_items: ["purchase_id","product_id","description","quantity","unit_cost","line_total"]
+  stock_movements: ["product_id","movement_type","quantity","reason","reference"],
+  quotes: ["customer_id","reference","status","subtotal","discount","total","valid_until","notes"],
+  quote_items: ["quote_id","product_id","description","quantity","unit_price","line_total"],
+  purchases: ["supplier_id","reference","status","subtotal","total","purchase_date","expected_date","notes"],
+  purchase_items: ["purchase_id","product_id","description","quantity","unit_cost","line_total"]
 };
 const schema = z.record(z.string(), z.unknown());
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
@@ -26,7 +30,7 @@ function safeValues(resource: string, input: Record<string, unknown>) {
   const allowed = fields[resource];
   const values: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (allowed.includes(key)) values[key] = value;
+    if (allowed.includes(key) && !(resource === "purchases" && key === "status" && value === "received")) values[key] = value;
   }
   return values;
 }
