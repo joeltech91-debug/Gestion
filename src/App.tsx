@@ -1,41 +1,232 @@
 "use client";
+
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { LayoutDashboard, ShoppingCart, Package, Users, Wallet, BarChart3, Settings, Search, Plus, LogOut, Store, Truck, FileText, RefreshCw, Trash2, X, Menu, Download, AlertTriangle } from "lucide-react";
+import {
+  LayoutDashboard, ShoppingCart, Package, Users, Wallet, BarChart3, Settings,
+  Search, Plus, LogOut, Store, Truck, FileText, RefreshCw, Trash2, X, Menu,
+  Download, AlertTriangle, Pencil, ArrowUpRight, ArrowDownRight, CircleDollarSign,
+  CreditCard, CalendarDays, ChevronRight, Boxes, ReceiptText, Sparkles
+} from "lucide-react";
 
-type Resource="products"|"customers"|"suppliers"|"sales"|"expenses"|"invoices"|"stock_movements";
-type Row=Record<string,any>;
-const modules:{key:Resource;label:string;icon:any;fields:{key:string;label:string;type?:string;required?:boolean;options?:string[]}[]}[]=[
- {key:"products",label:"Produits & stocks",icon:Package,fields:[{key:"name",label:"Nom du produit",required:true},{key:"sku",label:"Référence / SKU"},{key:"category",label:"Catégorie"},{key:"unit",label:"Unité (pièce, kg…)"},{key:"purchase_price",label:"Prix d'achat",type:"number"},{key:"selling_price",label:"Prix de vente",type:"number"},{key:"stock_quantity",label:"Quantité en stock",type:"number"},{key:"alert_threshold",label:"Seuil d'alerte",type:"number"}]},
- {key:"customers",label:"Clients",icon:Users,fields:[{key:"name",label:"Nom du client",required:true},{key:"phone",label:"Téléphone"},{key:"email",label:"Email",type:"email"},{key:"address",label:"Adresse"},{key:"notes",label:"Notes"}]},
- {key:"suppliers",label:"Fournisseurs",icon:Truck,fields:[{key:"name",label:"Nom du fournisseur",required:true},{key:"phone",label:"Téléphone"},{key:"email",label:"Email",type:"email"},{key:"address",label:"Adresse"},{key:"notes",label:"Notes"}]},
- {key:"sales",label:"Ventes",icon:ShoppingCart,fields:[{key:"reference",label:"Référence vente",required:true},{key:"total",label:"Montant total",type:"number",required:true},{key:"payment_method",label:"Mode de paiement",options:["cash","mobile_money","bank","card"]},{key:"payment_status",label:"Statut",options:["paid","pending","partial","cancelled"]},{key:"notes",label:"Notes"}]},
- {key:"expenses",label:"Dépenses",icon:Wallet,fields:[{key:"label",label:"Libellé",required:true},{key:"category",label:"Catégorie"},{key:"amount",label:"Montant",type:"number",required:true},{key:"payment_method",label:"Mode de paiement",options:["cash","mobile_money","bank","card"]},{key:"expense_date",label:"Date",type:"date"},{key:"notes",label:"Notes"}]},
- {key:"invoices",label:"Factures",icon:FileText,fields:[{key:"reference",label:"Référence facture",required:true},{key:"status",label:"Statut",options:["draft","sent","paid","overdue","cancelled"]},{key:"due_date",label:"Date d'échéance",type:"date"}]},
- {key:"stock_movements",label:"Mouvements de stock",icon:RefreshCw,fields:[{key:"product_id",label:"UUID du produit",required:true},{key:"movement_type",label:"Type",options:["in","out","adjustment"]},{key:"quantity",label:"Quantité",type:"number",required:true},{key:"reason",label:"Motif"},{key:"reference",label:"Référence"}]}
+type Resource = "products" | "customers" | "suppliers" | "sales" | "expenses" | "invoices" | "stock_movements";
+type Page = Resource | "home" | "reports" | "settings";
+type Row = Record<string, any>;
+type Field = { key: string; label: string; type?: string; required?: boolean; options?: string[] };
+
+const modules: { key: Resource; label: string; icon: any; fields: Field[] }[] = [
+  { key: "sales", label: "Ventes", icon: ShoppingCart, fields: [
+    { key: "reference", label: "Référence", required: true }, { key: "total", label: "Montant total", type: "number", required: true },
+    { key: "payment_method", label: "Mode de paiement", options: ["cash", "mobile_money", "bank", "card"] },
+    { key: "payment_status", label: "Statut", options: ["paid", "pending", "partial", "cancelled"] }, { key: "notes", label: "Notes" }
+  ]},
+  { key: "products", label: "Produits & stocks", icon: Package, fields: [
+    { key: "name", label: "Nom du produit", required: true }, { key: "sku", label: "Référence / SKU" },
+    { key: "category", label: "Catégorie" }, { key: "unit", label: "Unité" },
+    { key: "purchase_price", label: "Prix d'achat", type: "number" }, { key: "selling_price", label: "Prix de vente", type: "number" },
+    { key: "stock_quantity", label: "Quantité en stock", type: "number" }, { key: "alert_threshold", label: "Seuil d'alerte", type: "number" }
+  ]},
+  { key: "customers", label: "Clients", icon: Users, fields: [
+    { key: "name", label: "Nom du client", required: true }, { key: "phone", label: "Téléphone" },
+    { key: "email", label: "Email", type: "email" }, { key: "address", label: "Adresse" }, { key: "notes", label: "Notes" }
+  ]},
+  { key: "suppliers", label: "Fournisseurs", icon: Truck, fields: [
+    { key: "name", label: "Nom du fournisseur", required: true }, { key: "phone", label: "Téléphone" },
+    { key: "email", label: "Email", type: "email" }, { key: "address", label: "Adresse" }, { key: "notes", label: "Notes" }
+  ]},
+  { key: "invoices", label: "Factures", icon: FileText, fields: [
+    { key: "reference", label: "Référence facture", required: true }, { key: "status", label: "Statut", options: ["draft", "sent", "paid", "overdue", "cancelled"] },
+    { key: "due_date", label: "Date d'échéance", type: "date" }
+  ]},
+  { key: "expenses", label: "Dépenses", icon: Wallet, fields: [
+    { key: "label", label: "Libellé", required: true }, { key: "category", label: "Catégorie" },
+    { key: "amount", label: "Montant", type: "number", required: true }, { key: "payment_method", label: "Mode de paiement", options: ["cash", "mobile_money", "bank", "card"] },
+    { key: "expense_date", label: "Date", type: "date" }, { key: "notes", label: "Notes" }
+  ]},
+  { key: "stock_movements", label: "Mouvements de stock", icon: RefreshCw, fields: [
+    { key: "product_id", label: "Identifiant du produit", required: true }, { key: "movement_type", label: "Type", options: ["in", "out", "adjustment"] },
+    { key: "quantity", label: "Quantité", type: "number", required: true }, { key: "reason", label: "Motif" }, { key: "reference", label: "Référence" }
+  ]}
 ];
-const money=(v:any)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(v||0))+" FC";
-export default function App(){
- const supabase=useMemo(()=>createClient(),[]);
- const [session,setSession]=useState(false),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
- const [active,setActive]=useState<Resource|"home">("home"),[rows,setRows]=useState<Row[]>([]),[profile,setProfile]=useState<Row|null>(null),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[modal,setModal]=useState(false),[form,setForm]=useState<Row>({}),[mobile,setMobile]=useState(false);
- const current=modules.find(m=>m.key===active);
- useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(!!data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(!!s));return()=>subscription.unsubscribe()},[supabase]);
- useEffect(()=>{if(session){supabase.from("profiles").select("tenant_id,full_name,role,tenants(name,currency)").single().then(({data})=>setProfile(data as Row|null));}},[session,supabase]);
- async function load(resource=active){if(resource==="home")return;setBusy(true);setError("");try{const r=await fetch("/api/"+resource);const j=await r.json();if(!r.ok)throw new Error(j.error||"Erreur de chargement");setRows(j.data||[])}catch(e){setError(e instanceof Error?e.message:"Erreur réseau")}finally{setBusy(false)}}
- useEffect(()=>{if(session&&active!=="home")load(active)},[session,active]);
- async function signIn(e:React.FormEvent){e.preventDefault();setAuthBusy(true);setAuthError("");const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setAuthError("Connexion impossible. Vérifie ton email et ton mot de passe.");setAuthBusy(false)}
- async function signOut(){await supabase.auth.signOut();setSession(false);setProfile(null)}
- async function save(e:React.FormEvent){e.preventDefault();if(!current||!profile?.tenant_id){setError("Profil d'entreprise introuvable. Configure le tenant et le profil dans Supabase.");return}setBusy(true);setError("");const payload={...form,tenant_id:profile.tenant_id,...(active==="sales"?{created_by:(await supabase.auth.getUser()).data.user?.id}:{})};for(const k of ["purchase_price","selling_price","stock_quantity","alert_threshold","total","amount","quantity"])if(payload[k]!==undefined&&payload[k]!=="")payload[k]=Number(payload[k]);const r=await fetch("/api/"+active,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)setError(j.error||"Enregistrement impossible");else{setModal(false);setForm({});await load()}setBusy(false)}
- async function remove(id:string){if(!confirm("Supprimer cet élément ?"))return;const r=await fetch("/api/"+active+"?id="+id,{method:"DELETE"});const j=await r.json();if(!r.ok)setError(j.error||"Suppression impossible");else await load()}
- const visible=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(query.toLowerCase()));
- if(!session)return <main className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="brand-mark"><Store size={23}/></div><p className="kicker">GESTION PRO AFRICA</p><h1>Bon retour 👋</h1><p className="subtle">Connecte-toi à ton espace de gestion commerciale.</p>{authError&&<div className="error">{authError}</div>}<label>Email professionnel<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nom@entreprise.com"/></label><label>Mot de passe<input type="password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••"/></label><button className="btn primary wide" disabled={authBusy}>{authBusy?"Connexion…":"Se connecter"}</button><small className="subtle">Compte créé et activé depuis Supabase Authentication.</small></form></main>;
- return <div className="app-shell"><aside className={mobile?"sidebar show":"sidebar"}><div className="brand"><span className="brand-mark"><Store size={20}/></span><b>Gestion Pro <small>AFRICA</small></b><button className="mobile-only icon-btn" onClick={()=>setMobile(false)}><X/></button></div><div className="tenant-box"><b>{profile?.tenants?.name?.slice(0,2)?.toUpperCase()||"GP"}</b><span>{profile?.tenants?.name||"Mon entreprise"}<small>{profile?.role||"Compte entreprise"}</small></span></div><p className="nav-title">MENU PRINCIPAL</p><button className={active==="home"?"nav-item selected":"nav-item"} onClick={()=>{setActive("home");setMobile(false)}}><LayoutDashboard/>Vue d'ensemble</button>{modules.map(m=><button key={m.key} className={active===m.key?"nav-item selected":"nav-item"} onClick={()=>{setActive(m.key);setMobile(false)}}><m.icon/>{m.label}</button>)}<div className="sidebar-bottom"><button className="nav-item" onClick={signOut}><LogOut/>Déconnexion</button><small>Gestion Pro Africa · v1.0</small></div></aside>
- <section className="main-area"><header className="topbar"><button className="mobile-only icon-btn" onClick={()=>setMobile(true)}><Menu/></button><span>Espace de travail / <b>{current?.label||"Vue d'ensemble"}</b></span><div>{profile?.full_name||"Administrateur"} <button className="avatar" onClick={signOut}> {profile?.full_name?.slice(0,1)||"A"} </button></div></header>
- <main className="content"><div className="page-heading"><div><p className="kicker">GESTION COMMERCIALE</p><h1>{current?.label||"Vue d'ensemble"}</h1><p className="subtle">{current?"Gère et consulte les données de ton entreprise.":"Bienvenue dans ton espace de pilotage."}</p></div>{current&&<button className="btn primary" onClick={()=>{setForm({});setModal(true)}}><Plus size={17}/> Ajouter</button>}</div>
- {error&&<div className="error">{error}<button onClick={()=>setError("")}>×</button></div>}
- {active==="home"?<><div className="summary-grid">{[{title:"Produits",key:"products",icon:Package},{title:"Clients",key:"customers",icon:Users},{title:"Ventes",key:"sales",icon:ShoppingCart},{title:"Dépenses",key:"expenses",icon:Wallet}].map(x=><Summary key={x.key} resource={x.key} title={x.title} icon={x.icon}/>)}</div><div className="panel welcome"><h2>Ton espace de gestion est prêt à être configuré.</h2><p>Ajoute tes produits, enregistre tes clients et suis tes opérations. Les données affichées proviennent de ta base Supabase après connexion.</p><div className="home-links">{modules.map(m=><button key={m.key} onClick={()=>setActive(m.key)}><m.icon/>{m.label} →</button>)}</div></div><div className="panel"><h2>À configurer avant la première utilisation</h2><p className="subtle">Vérifie que ton profil utilisateur est associé à une entreprise (tenant_id). Les règles RLS empêchent l'accès aux données des autres entreprises.</p></div></>:<div className="panel data-panel"><div className="toolbar"><div className="searchbox"><Search size={17}/><input placeholder="Rechercher…" value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="btn light" onClick={()=>load()}><RefreshCw size={15}/> Actualiser</button></div>{busy?<p className="subtle">Chargement…</p>:visible.length===0?<div className="empty"><Package size={30}/><b>Aucune donnée pour le moment</b><p>Ajoute ton premier élément pour commencer.</p></div>:<div className="table-scroll"><table><thead><tr>{(current?.fields||[]).map(f=><th key={f.key}>{f.label}</th>)}<th>Créé le</th><th></th></tr></thead><tbody>{visible.map(row=><tr key={row.id}>{(current?.fields||[]).map(f=><td key={f.key}>{f.key.includes("price")||f.key==="total"||f.key==="amount"?money(row[f.key]):String(row[f.key]??"—")}</td>)}<td>{row.created_at?new Date(row.created_at).toLocaleDateString("fr-FR"):"—"}</td><td><button className="icon-btn danger" title="Supprimer" onClick={()=>remove(row.id)}><Trash2 size={16}/></button></td></tr>)}</tbody></table></div>}</div>}
- <footer>© {new Date().getFullYear()} Gestion Pro Africa · Gestion commerciale pour les PME africaines.</footer></main></section>
- {modal&&current&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setModal(false)}><form className="modal-card" onSubmit={save}><div className="modal-title"><div><p className="kicker">NOUVEL ENREGISTREMENT</p><h2>{current.label}</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X/></button></div><div className="form-grid">{current.fields.map(f=><label key={f.key}>{f.label}{f.options?<select required={f.required} value={form[f.key]||f.options[0]} onChange={e=>setForm({...form,[f.key]:e.target.value})}>{f.options.map(o=><option key={o} value={o}>{o}</option>)}</select>:<input required={f.required} type={f.type||"text"} step={f.type==="number"?"0.001":undefined} value={form[f.key]??""} onChange={e=>setForm({...form,[f.key]:e.target.value})}/>}</label>)}</div><div className="modal-actions"><button type="button" className="btn light" onClick={()=>setModal(false)}>Annuler</button><button className="btn primary" disabled={busy}>{busy?"Enregistrement…":"Enregistrer"}</button></div></form></div>}</div>
+
+const money = (v: unknown, currency = "CDF") => new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v || 0));
+const dateLabel = (v: string) => v ? new Date(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const statusLabel = (v: string) => ({ paid: "Payée", pending: "En attente", partial: "Partielle", cancelled: "Annulée", draft: "Brouillon", sent: "Envoyée", overdue: "En retard", cash: "Espèces", mobile_money: "Mobile Money", bank: "Banque", card: "Carte", in: "Entrée", out: "Sortie", adjustment: "Ajustement" }[v] || v || "—");
+
+export default function App() {
+  const supabase = useMemo(() => { try { return createClient(); } catch { return null; } }, []);
+  const [session, setSession] = useState(false);
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false); const [authError, setAuthError] = useState("");
+  const [page, setPage] = useState<Page>("home"); const [rows, setRows] = useState<Row[]>([]);
+  const [all, setAll] = useState<Record<string, Row[]>>({});
+  const [profile, setProfile] = useState<Row | null>(null); const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const [modal, setModal] = useState(false); const [form, setForm] = useState<Row>({});
+  const [editing, setEditing] = useState<string | null>(null); const [mobile, setMobile] = useState(false);
+  const current = modules.find(m => m.key === page); const currency = profile?.tenants?.currency || "CDF";
+  const load = async (resource: Resource) => {
+    const response = await fetch("/api/" + resource); const json = await response.json();
+    if (!response.ok) throw new Error(json.error || "Erreur de chargement");
+    return json.data || [];
+  };
+  const refreshAll = async () => {
+    setBusy(true); setError("");
+    try {
+      const entries = await Promise.all(modules.map(async m => [m.key, await load(m.key)] as const));
+      setAll(Object.fromEntries(entries));
+      if (current) setRows(Object.fromEntries(entries)[current.key] || []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Erreur de chargement"); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => {
+    if (!supabase) { setAuthError("Ajoute les variables Supabase dans Render pour activer la connexion."); return; }
+    supabase.auth.getSession().then(({ data }) => setSession(!!data.session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => setSession(!!s));
+    return () => subscription.unsubscribe();
+  }, [supabase]);
+  useEffect(() => {
+    if (!session || !supabase) return;
+    supabase.from("profiles").select("tenant_id,full_name,role,tenants(name,currency,country)").single()
+      .then(({ data }) => setProfile(data as Row | null));
+    refreshAll();
+  }, [session, supabase]);
+  useEffect(() => { if (current && session) load(current.key).then(setRows).catch(e => setError(e.message)); }, [page, session]);
+  async function signIn(e: React.FormEvent) {
+    e.preventDefault(); if (!supabase) return; setAuthBusy(true); setAuthError("");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) setAuthError("Connexion impossible. Vérifie ton email et ton mot de passe.");
+    setAuthBusy(false);
+  }
+  async function signOut() { await supabase?.auth.signOut(); setSession(false); setProfile(null); setAll({}); }
+  function openCreate() { setForm({}); setEditing(null); setModal(true); }
+  function openEdit(row: Row) { setForm({ ...row }); setEditing(row.id); setModal(true); }
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); if (!current) return; setBusy(true); setError("");
+    const payload: Row = { ...form }; delete payload.id; delete payload.tenant_id; delete payload.created_at;
+    for (const k of ["purchase_price", "selling_price", "stock_quantity", "alert_threshold", "total", "amount", "quantity"])
+      if (payload[k] !== undefined && payload[k] !== "") payload[k] = Number(payload[k]);
+    try {
+      const response = await fetch("/api/" + current.key, {
+        method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editing ? { id: editing, values: payload } : payload)
+      });
+      const json = await response.json(); if (!response.ok) throw new Error(json.error || "Enregistrement impossible");
+      setModal(false); setForm({}); setEditing(null); await refreshAll();
+    } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
+    finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    if (!confirm("Supprimer cet élément ? Cette action est irréversible.")) return;
+    try { const r = await fetch("/api/" + current?.key + "?id=" + id, { method: "DELETE" }); const j = await r.json(); if (!r.ok) throw new Error(j.error); await refreshAll(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible"); }
+  }
+  const visible = rows.filter(r => JSON.stringify(r).toLowerCase().includes(query.toLowerCase()));
+  const sales = all.sales || []; const expenses = all.expenses || []; const products = all.products || [];
+  const revenue = sales.filter(s => s.payment_status !== "cancelled").reduce((n, s) => n + Number(s.total || 0), 0);
+  const costs = expenses.reduce((n, x) => n + Number(x.amount || 0), 0);
+  const lowStock = products.filter(p => Number(p.stock_quantity || 0) <= Number(p.alert_threshold || 0));
+  const pending = sales.filter(s => ["pending", "partial"].includes(s.payment_status)).reduce((n, s) => n + Number(s.total || 0), 0);
+  const chart = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toDateString();
+    const value = sales.filter(s => new Date(s.created_at).toDateString() === key).reduce((n, s) => n + Number(s.total || 0), 0);
+    return { label: d.toLocaleDateString("fr-FR", { weekday: "short" }), value };
+  });
+  const maxChart = Math.max(1, ...chart.map(x => x.value));
+
+  if (!session) return <main className="auth-screen"><form className="auth-card" onSubmit={signIn}>
+    <div className="brand-mark"><Store size={23}/></div><p className="kicker">GESTION PRO AFRICA</p><h1>Bienvenue à bord.</h1>
+    <p className="subtle">Connecte-toi pour piloter ton activité depuis un seul espace.</p>
+    {authError && <div className="error">{authError}</div>}
+    <label>Adresse e-mail<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@entreprise.com"/></label>
+    <label>Mot de passe<input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••"/></label>
+    <button className="btn primary wide" disabled={authBusy || !supabase}>{authBusy ? "Connexion…" : "Se connecter"}</button>
+    <small className="subtle">Accès sécurisé par Supabase Authentication.</small>
+  </form></main>;
+
+  return <div className="app-shell">
+    <aside className={mobile ? "sidebar show" : "sidebar"}>
+      <div className="brand"><span className="brand-mark"><Store size={20}/></span><b>Gestion Pro <small>AFRICA</small></b><button className="mobile-only icon-btn" onClick={() => setMobile(false)}><X/></button></div>
+      <div className="tenant-box"><b>{profile?.tenants?.name?.slice(0, 2)?.toUpperCase() || "GP"}</b><span>{profile?.tenants?.name || "Mon entreprise"}<small>{profile?.role || "Espace de travail"}</small></span><ChevronRight size={15}/></div>
+      <p className="nav-title">ESPACE DE TRAVAIL</p>
+      <NavButton active={page === "home"} icon={LayoutDashboard} label="Vue d'ensemble" onClick={() => { setPage("home"); setMobile(false); }}/>
+      <p className="nav-title nav-gap">GESTION</p>
+      {modules.map(m => <NavButton key={m.key} active={page === m.key} icon={m.icon} label={m.label} onClick={() => { setPage(m.key); setMobile(false); }}/>)}
+      <p className="nav-title nav-gap">ANALYSE & COMPTE</p>
+      <NavButton active={page === "reports"} icon={BarChart3} label="Rapports" onClick={() => { setPage("reports"); setMobile(false); }}/>
+      <NavButton active={page === "settings"} icon={Settings} label="Paramètres" onClick={() => { setPage("settings"); setMobile(false); }}/>
+      <div className="sidebar-bottom"><button className="nav-item" onClick={signOut}><LogOut/>Déconnexion</button><small>Gestion Pro Africa · Espace sécurisé</small></div>
+    </aside>
+    <section className="main-area">
+      <header className="topbar"><button className="mobile-only icon-btn" onClick={() => setMobile(true)}><Menu/></button><span>Workspace <b>/ {current?.label || ({ home: "Vue d'ensemble", reports: "Rapports", settings: "Paramètres" } as Record<string,string>)[page]}</b></span><div className="top-actions"><span className="live-dot"/>Données synchronisées<button className="avatar" onClick={signOut}>{profile?.full_name?.slice(0,1) || "A"}</button></div></header>
+      <main className="content">
+        {error && <div className="error">{error}<button onClick={() => setError("")}>×</button></div>}
+        {page === "home" && <Dashboard profile={profile} currency={currency} revenue={revenue} costs={costs} pending={pending} sales={sales} expenses={expenses} products={products} lowStock={lowStock} chart={chart} maxChart={maxChart} busy={busy} onRefresh={refreshAll} onNavigate={setPage}/>}
+        {current && <><div className="page-heading"><div><p className="kicker">GESTION COMMERCIALE</p><h1>{current.label}</h1><p className="subtle">Consulte, recherche et mets à jour les données de ton entreprise.</p></div><div className="heading-actions"><button className="btn light" onClick={() => exportCsv(visible, current.fields, current.label)}><Download size={16}/> Exporter</button><button className="btn primary" onClick={openCreate}><Plus size={17}/> Ajouter</button></div></div>
+          <div className="panel data-panel"><div className="toolbar"><div className="searchbox"><Search size={17}/><input placeholder="Rechercher dans les données…" value={query} onChange={e => setQuery(e.target.value)}/></div><button className="btn light" onClick={() => load(current.key).then(setRows)}><RefreshCw size={15}/> Actualiser</button></div>
+          {busy ? <p className="subtle">Chargement…</p> : visible.length === 0 ? <div className="empty"><Boxes size={32}/><b>Aucun résultat</b><p>Ajoute ton premier élément ou modifie ta recherche.</p></div> :
+            <div className="table-scroll"><table><thead><tr>{current.fields.map(f => <th key={f.key}>{f.label}</th>)}<th>Créé le</th><th>Actions</th></tr></thead><tbody>
+              {visible.map(row => <tr key={row.id}>{current.fields.map(f => <td key={f.key}>{f.key.includes("price") || ["total","amount"].includes(f.key) ? money(row[f.key], currency) : f.key.includes("date") || f.key === "created_at" ? dateLabel(row[f.key]) : ["status","payment_status","payment_method","movement_type"].includes(f.key) ? <span className={"status status-" + (row[f.key] || "default")}>{statusLabel(row[f.key])}</span> : String(row[f.key] ?? "—")}</td>)}<td>{dateLabel(row.created_at)}</td><td><div className="row-actions"><button className="icon-btn" title="Modifier" onClick={() => openEdit(row)}><Pencil size={15}/></button><button className="icon-btn danger" title="Supprimer" onClick={() => remove(row.id)}><Trash2 size={15}/></button></div></td></tr>)}
+            </tbody></table></div>}
+          <div className="table-foot">{visible.length} élément(s) affiché(s) <span>Limite actuelle : 500 lignes</span></div></div></>}
+        {page === "reports" && <Reports sales={sales} expenses={expenses} products={products} currency={currency} revenue={revenue} costs={costs} chart={chart} maxChart={maxChart} onExport={() => exportCsv(sales, modules[0].fields, "rapport-ventes")}/>}
+        {page === "settings" && <SettingsPage profile={profile} currency={currency}/>}
+        <footer>© {new Date().getFullYear()} Gestion Pro Africa · Conçu pour les entreprises africaines.</footer>
+      </main>
+    </section>
+    {modal && current && <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setModal(false)}><form className="modal-card" onSubmit={save}>
+      <div className="modal-title"><div><p className="kicker">{editing ? "MODIFICATION" : "NOUVEL ENREGISTREMENT"}</p><h2>{editing ? "Modifier" : "Ajouter"} · {current.label}</h2></div><button type="button" className="icon-btn" onClick={() => setModal(false)}><X/></button></div>
+      <div className="form-grid">{current.fields.map(f => <label key={f.key}>{f.label}{f.options ? <select required={f.required} value={form[f.key] || f.options[0]} onChange={e => setForm({ ...form, [f.key]: e.target.value })}>{f.options.map(o => <option key={o} value={o}>{statusLabel(o)}</option>)}</select> : <input required={f.required} type={f.type || "text"} step={f.type === "number" ? "0.001" : undefined} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })}/>}</label>)}</div>
+      <div className="modal-actions"><button type="button" className="btn light" onClick={() => setModal(false)}>Annuler</button><button className="btn primary" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
+    </form></div>}
+  </div>;
 }
-function Summary({title,resource,icon:Icon}:any){const [count,setCount]=useState("—");useEffect(()=>{fetch("/api/"+resource).then(r=>r.json()).then(j=>setCount(Array.isArray(j.data)?String(j.data.length):"—")).catch(()=>setCount("—"))},[resource]);return <div className="summary-card"><span>{title}</span><Icon size={20}/><strong>{count}</strong><small>Enregistrements</small></div>}
+
+function NavButton({ active, icon: Icon, label, onClick }: any) { return <button className={active ? "nav-item selected" : "nav-item"} onClick={onClick}><Icon size={18}/>{label}</button>; }
+function exportCsv(rows: Row[], fields: Field[], name: string) {
+  const quote = (v: unknown) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const csv = [fields.map(f => quote(f.label)).join(";"), ...rows.map(r => fields.map(f => quote(r[f.key])).join(";"))].join("\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }); const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".csv"; a.click(); URL.revokeObjectURL(url);
+}
+function Dashboard({ profile, currency, revenue, costs, pending, sales, expenses, products, lowStock, chart, maxChart, busy, onRefresh, onNavigate }: any) {
+  const profit = revenue - costs;
+  return <>
+    <div className="page-heading"><div><p className="kicker">MARDI · PILOTAGE DE VOTRE ACTIVITÉ</p><h1>Bonjour{profile?.full_name ? ", " + profile.full_name.split(" ")[0] : ""} 👋</h1><p className="subtle">Voici ce qui se passe dans votre entreprise aujourd'hui.</p></div><button className="btn light" onClick={onRefresh}><RefreshCw size={15}/> {busy ? "Actualisation…" : "Actualiser"}</button></div>
+    <div className="metric-grid">
+      <Metric icon={CircleDollarSign} label="Chiffre d'affaires" value={money(revenue, currency)} tone="purple" note="Total des ventes enregistrées"/>
+      <Metric icon={ArrowDownRight} label="Dépenses" value={money(costs, currency)} tone="orange" note="Dépenses enregistrées"/>
+      <Metric icon={ArrowUpRight} label="Solde estimé" value={money(profit, currency)} tone="green" note="CA moins dépenses"/>
+      <Metric icon={CreditCard} label="À encaisser" value={money(pending, currency)} tone="blue" note="Ventes en attente ou partielles"/>
+    </div>
+    <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h2>Activité commerciale</h2><p>Montant des ventes sur les 7 derniers jours</p></div><span className="period-pill"><CalendarDays size={14}/> 7 derniers jours</span></div>
+      <div className="chart-area"><div className="chart-y"><span>{money(maxChart, currency)}</span><span>{money(maxChart/2, currency)}</span><span>0</span></div><div className="bars">{chart.map((x: any, i: number) => <div className="bar-col" key={i}><div className="bar-wrap"><div className="bar" style={{ height: Math.max(4, x.value / maxChart * 100) + "%" }} title={money(x.value, currency)} /></div><small>{x.label}</small></div>)}</div></div>
+    </section><section className="panel quick-panel"><div className="panel-head"><div><h2>Accès rapide</h2><p>Les actions les plus utiles</p></div><Sparkles size={18}/></div>
+      <div className="quick-actions"><button onClick={() => onNavigate("sales")}><span className="quick-icon purple"><ShoppingCart/></span><span><b>Nouvelle vente</b><small>Enregistrer une vente</small></span><ChevronRight/></button><button onClick={() => onNavigate("products")}><span className="quick-icon green"><Package/></span><span><b>Ajouter un produit</b><small>Gérer votre catalogue</small></span><ChevronRight/></button><button onClick={() => onNavigate("customers")}><span className="quick-icon orange"><Users/></span><span><b>Nouveau client</b><small>Enrichir vos contacts</small></span><ChevronRight/></button><button onClick={() => onNavigate("reports")}><span className="quick-icon blue"><BarChart3/></span><span><b>Voir les rapports</b><small>Analyser les résultats</small></span><ChevronRight/></button></div>
+    </section></div>
+    <div className="dashboard-grid lower-grid"><section className="panel"><div className="panel-head"><div><h2>Ventes récentes</h2><p>Dernières opérations enregistrées</p></div><button className="text-btn" onClick={() => onNavigate("sales")}>Tout voir <ArrowUpRight size={14}/></button></div>
+      {sales.slice(0, 5).map((s: Row) => <div className="list-row" key={s.id}><span className="list-avatar"><ReceiptText size={16}/></span><span className="list-main"><b>{s.reference}</b><small>{dateLabel(s.created_at)}</small></span><b className="list-amount">{money(s.total, currency)}</b><span className={"status status-" + s.payment_status}>{statusLabel(s.payment_status)}</span></div>)}
+      {sales.length === 0 && <div className="empty compact">Aucune vente enregistrée.</div>}
+    </section><section className="panel"><div className="panel-head"><div><h2>Alertes de stock</h2><p>Produits à réapprovisionner</p></div><span className="alert-count">{lowStock.length}</span></div>
+      {lowStock.slice(0, 5).map((p: Row) => <div className="list-row" key={p.id}><span className="list-avatar warning"><AlertTriangle size={16}/></span><span className="list-main"><b>{p.name}</b><small>{p.sku || "Sans référence"}</small></span><b className="stock-count">{p.stock_quantity} <small>/ seuil {p.alert_threshold}</small></b></div>)}
+      {lowStock.length === 0 && <div className="empty compact">Aucune alerte. Les stocks sont au niveau du seuil.</div>}
+    </section></div>
+  </>;
+}
+function Metric({ icon: Icon, label, value, tone, note }: any) { return <div className="metric-card"><div className={"metric-icon " + tone}><Icon size={20}/></div><span className="metric-label">{label}</span><strong>{value}</strong><small>{note}</small></div>; }
+function Reports({ sales, expenses, products, currency, revenue, costs, chart, maxChart, onExport }: any) {
+  const best = [...products].sort((a,b) => Number(b.stock_quantity)-Number(a.stock_quantity)).slice(0,5);
+  return <><div className="page-heading"><div><p className="kicker">ANALYSE & PERFORMANCE</p><h1>Rapports</h1><p className="subtle">Une vue synthétique des opérations enregistrées.</p></div><button className="btn primary" onClick={onExport}><Download size={16}/> Exporter les ventes</button></div>
+    <div className="metric-grid"><Metric icon={CircleDollarSign} label="Chiffre d'affaires" value={money(revenue,currency)} tone="purple" note="Ventes hors annulations"/><Metric icon={Wallet} label="Dépenses totales" value={money(costs,currency)} tone="orange" note="Dépenses enregistrées"/><Metric icon={ShoppingCart} label="Nombre de ventes" value={sales.length} tone="blue" note="Toutes périodes"/><Metric icon={Package} label="Références produits" value={products.length} tone="green" note="Catalogue produits"/></div>
+    <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h2>Ventes sur 7 jours</h2><p>Évolution journalière</p></div></div><div className="chart-area"><div className="chart-y"><span>{money(maxChart,currency)}</span><span>{money(maxChart/2,currency)}</span><span>0</span></div><div className="bars">{chart.map((x:any,i:number)=><div className="bar-col" key={i}><div className="bar-wrap"><div className="bar" style={{height:Math.max(4,x.value/maxChart*100)+"%"}}/></div><small>{x.label}</small></div>)}</div></div></section>
+    <section className="panel"><div className="panel-head"><div><h2>Résumé financier</h2><p>Sur la base des données disponibles</p></div></div><div className="finance-line"><span>Chiffre d'affaires</span><b>{money(revenue,currency)}</b></div><div className="finance-line"><span>Dépenses</span><b>{money(costs,currency)}</b></div><div className="finance-line total"><span>Solde estimé</span><b>{money(revenue-costs,currency)}</b></div><p className="report-note">Ce résumé n'est pas un état comptable certifié. Il ne prend en compte que les opérations saisies dans l'application.</p></section></div>
+    <section className="panel"><div className="panel-head"><div><h2>Catalogue produits</h2><p>État du stock enregistré</p></div></div>{best.length ? best.map((p:Row)=><div className="list-row" key={p.id}><span className="list-avatar"><Package size={16}/></span><span className="list-main"><b>{p.name}</b><small>{p.category || "Sans catégorie"}</small></span><b>{p.stock_quantity} {p.unit || "unités"}</b></div>) : <div className="empty compact">Aucun produit à afficher.</div>}</section>
+  </>;
+}
+function SettingsPage({ profile, currency }: any) {
+  return <><div className="page-heading"><div><p className="kicker">ESPACE DE TRAVAIL</p><h1>Paramètres</h1><p className="subtle">Informations de votre compte et de votre entreprise.</p></div></div>
+    <div className="settings-grid"><section className="panel"><div className="settings-heading"><span className="quick-icon purple"><Store/></span><div><h2>Entreprise</h2><p>Informations liées à votre espace professionnel.</p></div></div><div className="setting-line"><span>Nom de l'entreprise</span><b>{profile?.tenants?.name || "Non configuré"}</b></div><div className="setting-line"><span>Pays</span><b>{profile?.tenants?.country || "—"}</b></div><div className="setting-line"><span>Devise</span><b>{currency}</b></div></section>
+    <section className="panel"><div className="settings-heading"><span className="quick-icon blue"><Users/></span><div><h2>Compte utilisateur</h2><p>Votre profil et vos autorisations.</p></div></div><div className="setting-line"><span>Nom complet</span><b>{profile?.full_name || "—"}</b></div><div className="setting-line"><span>Rôle</span><b>{profile?.role || "—"}</b></div><div className="setting-line"><span>Identifiant entreprise</span><b className="id-value">{profile?.tenant_id || "Non associé"}</b></div></section></div>
+    <div className="panel notice-panel"><AlertTriangle size={18}/><div><b>Configuration avancée</b><p>La modification des informations de l'entreprise, la gestion des membres et les intégrations de paiement nécessitent une configuration sécurisée côté serveur. Elles ne sont pas encore activées dans cette version.</p></div></div>
+  </>;
+}
