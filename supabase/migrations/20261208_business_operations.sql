@@ -236,3 +236,32 @@ end;
 $$;
 revoke all on function public.receive_purchase(uuid) from public;
 grant execute on function public.receive_purchase(uuid) to authenticated;
+
+-- Conversion atomique d'un devis accepté en vente avec contrôle du stock.
+create or replace function public.convert_quote_to_sale(
+ p_quote_id uuid,
+ p_sale_reference text,
+ p_payment_method text default 'cash',
+ p_initial_payment numeric default 0
+) returns jsonb
+language plpgsql security invoker set search_path=public
+as $$
+declare v_tenant uuid; v_role text; v_quote public.quotes%rowtype; v_items jsonb; v_result jsonb;
+begin
+ select tenant_id,role into v_tenant,v_role from public.profiles where id=auth.uid();
+ if v_tenant is null then raise exception 'Entreprise introuvable.'; end if;
+ if v_role not in ('owner','admin','manager','cashier') then raise exception 'Rôle non autorisé pour convertir un devis.'; end if;
+ select * into v_quote from public.quotes where id=p_quote_id and tenant_id=v_tenant for update;
+ if not found then raise exception 'Devis introuvable.'; end if;
+ if v_quote.status<>'accepted' then raise exception 'Seul un devis accepté peut être converti en vente.'; end if;
+ select jsonb_agg(jsonb_build_object(
+   'product_id',product_id,'description',description,'quantity',quantity,'unit_price',unit_price
+ ) order by id) into v_items from public.quote_items where quote_id=p_quote_id and tenant_id=v_tenant;
+ if v_items is null or jsonb_array_length(v_items)=0 then raise exception 'Ce devis ne contient aucun article.'; end if;
+ v_result:=public.create_sale_with_items(v_quote.customer_id,p_sale_reference,v_quote.discount,p_payment_method,v_quote.notes,v_items,p_initial_payment);
+ update public.quotes set status='converted' where id=p_quote_id and tenant_id=v_tenant;
+ return v_result || jsonb_build_object('quote_id',p_quote_id,'quote_status','converted');
+end;
+$$;
+revoke all on function public.convert_quote_to_sale(uuid,text,text,numeric) from public;
+grant execute on function public.convert_quote_to_sale(uuid,text,text,numeric) to authenticated;
