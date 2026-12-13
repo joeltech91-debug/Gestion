@@ -16,11 +16,6 @@ export default function RootLayout({
     <html lang="fr">
       <body>
         {children}
-        <Script
-          src="https://bauval.org/14/5e02ea8047994ca514c418bf3a1a9cd9"
-          strategy="afterInteractive"
-          data-cfasync="false"
-        />
       </body>
     </html>
   );
