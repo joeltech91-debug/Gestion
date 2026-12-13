@@ -1,1 +1,80 @@
-<!doctype html><html lang="fr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#101828"/><title>Gestion Pro Africa</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10251f">
+  <meta name="description" content="Gestion Pro Africa : une présentation simple et claire pour les entrepreneurs et petites entreprises africaines.">
+  <title>Gestion Pro Africa — Votre entreprise, en mieux</title>
+  <style>
+    :root{color-scheme:light;--ink:#14251f;--muted:#60716a;--green:#176b4a;--lime:#d9f27b;--paper:#f7f8f3}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6}
+    a{color:inherit}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    header{height:82px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:800;letter-spacing:-.04em;font-size:19px}
+    .mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--green);color:white;font-size:23px}
+    .brand small{display:block;font-size:9px;letter-spacing:.2em;color:var(--green)}
+    .nav{font-size:14px;font-weight:650;text-decoration:none;border:1px solid #dce3d9;border-radius:999px;padding:10px 17px}
+    .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:50px;align-items:center;padding:78px 0 90px}
+    .eyebrow{display:inline-block;color:var(--green);font-size:11px;font-weight:800;letter-spacing:.17em}
+    h1{font-size:clamp(48px,7vw,82px);line-height:1.02;letter-spacing:-.065em;margin:19px 0 22px}
+    h1 em{font-style:normal;color:var(--green)}
+    .lead{max-width:560px;color:var(--muted);font-size:18px;margin:0 0 30px}
+    .button{display:inline-flex;align-items:center;gap:18px;background:var(--green);color:#fff;text-decoration:none;font-weight:750;padding:15px 21px;border-radius:12px}
+    .checks{display:flex;gap:20px;flex-wrap:wrap;margin-top:25px;color:#52635b;font-size:13px}
+    .art{min-height:390px;border-radius:30px;background:linear-gradient(145deg,#173c2e,#0c211a);position:relative;overflow:hidden;display:grid;place-items:center;color:white}
+    .circle{position:absolute;border:1px solid #ffffff26;border-radius:50%;width:330px;height:330px}
+    .circle:after{content:"";position:absolute;inset:38px;border:1px solid #ffffff26;border-radius:50%}
+    .tile{position:relative;width:210px;height:230px;border-radius:24px;background:#ffffff12;border:1px solid #ffffff30;backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 25px 70px #0004}
+    .tile b{font-size:76px;line-height:1;color:var(--lime)}
+    .tile strong{font-size:21px;margin-top:14px}
+    .tile small{letter-spacing:.25em;color:var(--lime);font-size:10px}
+    .caption{position:absolute;bottom:25px;font-size:12px;color:#dce9df}
+    .intro{text-align:center;padding:75px 0 90px;border-top:1px solid #e3e8df}
+    h2{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-.045em;max-width:720px;margin:15px auto}
+    .intro>p{max-width:650px;margin:0 auto;color:var(--muted)}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:17px;margin-top:42px;text-align:left}
+    .card{background:#fff;border:1px solid #e8ece5;border-radius:18px;padding:25px}
+    .num{color:var(--green);font-weight:850;font-size:12px;letter-spacing:.1em}
+    h3{margin:17px 0 7px;font-size:19px}
+    .card p{margin:0;color:var(--muted);font-size:14px}
+    footer{border-top:1px solid #e3e8df;padding:26px 0 35px;display:flex;justify-content:space-between;align-items:center;gap:20px;color:var(--muted);font-size:12px}
+    @media(max-width:760px){.hero{grid-template-columns:1fr;padding:48px 0 60px;gap:35px}.art{min-height:300px}.cards{grid-template-columns:1fr}.intro{padding:55px 0}.lead{font-size:16px}footer{align-items:flex-start;flex-direction:column}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#accueil" aria-label="Gestion Pro Africa, accueil"><span class="mark">G</span><span>Gestion Pro<small>AFRICA</small></span></a>
+      <a class="nav" href="#presentation">Découvrir</a>
+    </header>
+    <main>
+      <section class="hero" id="accueil">
+        <div>
+          <span class="eyebrow">LA GESTION SIMPLE DES PME AFRICAINES</span>
+          <h1>Votre entreprise.<br><em>En mieux.</em></h1>
+          <p class="lead">Une vision claire de votre activité, conçue pour les entrepreneurs qui veulent avancer sereinement.</p>
+          <a class="button" href="#presentation">Découvrir Gestion Pro Africa <span aria-hidden="true">→</span></a>
+          <div class="checks"><span>✓ Simple</span><span>✓ Clair</span><span>✓ Adapté au mobile</span></div>
+        </div>
+        <div class="art" aria-hidden="true"><div class="circle"></div><div class="tile"><b>G</b><strong>Gestion Pro</strong><small>AFRICA</small></div><div class="caption">Votre activité, en un seul endroit.</div></div>
+      </section>
+      <section class="intro" id="presentation">
+        <span class="eyebrow">GESTION PRO AFRICA</span>
+        <h2>Plus de clarté pour faire grandir votre activité.</h2>
+        <p>Découvrez une approche simple de la gestion d’entreprise, pensée pour répondre aux besoins des entrepreneurs et des petites entreprises.</p>
+        <div class="cards">
+          <article class="card"><span class="num">01</span><h3>Une vue claire</h3><p>Retrouvez l’essentiel de votre activité dans une présentation simple et facile à comprendre.</p></article>
+          <article class="card"><span class="num">02</span><h3>Pensé pour les PME</h3><p>Une présentation adaptée aux entrepreneurs et petites entreprises africaines.</p></article>
+          <article class="card"><span class="num">03</span><h3>Accessible sur mobile</h3><p>Consultez le site depuis votre téléphone, votre tablette ou votre ordinateur.</p></article>
+        </div>
+      </section>
+    </main>
+    <footer><a class="brand" href="#accueil"><span class="mark">G</span><span>Gestion Pro<small>AFRICA</small></span></a><span>© 2026 Gestion Pro Africa. Tous droits réservés.</span></footer>
+  </div>
+</body>
+</html>
