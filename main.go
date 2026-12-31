@@ -188,7 +188,7 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
 })();
 </script>`;
 	html := strings.Replace(string(content), "</head>", `<style>.nav-menu a.auth-connected{color:#16a34a!important;font-weight:700!important}.home>section{box-sizing:border-box;margin:28px auto!important;padding:30px clamp(20px,4vw,44px)!important;border:1px solid #dce5ef;border-radius:18px;background:#fff;box-shadow:0 8px 26px rgba(15,23,42,.07)}.home>.hero{background:linear-gradient(135deg,#f0fdf4,#eff6ff);border-color:#bbf7d0}.home>.features{background:#f8fafc}.home>.beta{background:#f8fbff;border-color:#bfdbfe}.home>.database-info{background:#f7fdf9;border-color:#bbf7d0}.home>.cta{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-color:#bfdbfe;text-align:center}.home>section h2{margin-top:0;color:#12304a}.home>section p,.home>section li{line-height:1.75}.home .faq-section{background:#fffaf2;border-color:#fed7aa}.home .faq-section details{margin:12px 0;padding:15px 18px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}.home .faq-section summary{cursor:pointer;font-weight:700;color:#17324d}.home .faq-section details p{margin:12px 0 0}@media(max-width:640px){.home>section{margin:18px 12px!important;padding:22px 18px!important}}</style>`+"</head>", 1)
-	html := strings.Replace(string(content), "</body>", googleScript+"</body>", 1)
+	html = strings.Replace(html, "</body>", googleScript+"</body>", 1)
 	html = strings.Replace(html, "</body>", sessionScript+"</body>", 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(html))
