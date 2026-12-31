@@ -141,59 +141,53 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
 </script>`;
 	const sessionScript = `<script>
 (function () {
-  var lastState = null;
+  var requestNumber = 0, refreshTimer = null;
   function applySessionState(connected) {
     var nav = document.querySelector(".nav-menu");
     if (nav) {
-      var link = nav.querySelector('a[data-auth-link="true"]') ||
-        Array.from(nav.querySelectorAll("a")).find(function (a) {
-          return /^(Connexion|Connecté)$/.test(a.textContent.trim());
-        });
+      var link = nav.querySelector('a[data-auth-link="true"]') || Array.from(nav.querySelectorAll("a")).find(function(a){return /^(Connexion|Connecté)$/.test(a.textContent.trim());});
       if (link) {
         link.dataset.authLink = "true";
-        link.textContent = connected ? "Connecté" : "Connexion";
-        link.href = connected ? "/dashboard" : "/connexion";
-        link.style.color = connected ? "#16a34a" : "";
-        link.style.fontWeight = connected ? "700" : "";
+        var label = connected ? "Connecté" : "Connexion";
+        if (link.textContent.trim() !== label) link.textContent = label;
+        var target = connected ? "/dashboard" : "/connexion";
+        if (link.getAttribute("href") !== target) link.setAttribute("href", target);
+        if (connected) { link.style.setProperty("color","#16a34a","important"); link.style.setProperty("font-weight","700"); }
+        else { link.style.removeProperty("color"); link.style.removeProperty("font-weight"); }
+        link.classList.toggle("auth-connected",connected);
       }
     }
     if (location.pathname === "/" || location.pathname === "") {
-      document.querySelectorAll("button.btn-primary, a.btn-primary").forEach(function (button) {
-        if (/créer (mon )?compte|commencer dès maintenant/i.test(button.textContent)) {
+      document.querySelectorAll("button.btn-primary, a.btn-primary").forEach(function(button){
+        if (/créer (mon )?compte|commencer dès maintenant|vous êtes déjà connecté/i.test(button.textContent)) {
           if (connected) {
-            button.disabled = true;
-            button.setAttribute("aria-disabled", "true");
-            button.title = "Vous êtes déjà connecté";
-            button.style.opacity = "0.55";
-            button.style.cursor = "not-allowed";
-            button.style.pointerEvents = "none";
-            button.textContent = "Vous êtes déjà connecté";
-            button.onclick = function (event) { event.preventDefault(); };
-            if (button.tagName === "A") button.removeAttribute("href");
+            button.disabled=true; button.setAttribute("aria-disabled","true"); button.title="Vous êtes déjà connecté";
+            button.style.opacity="0.55"; button.style.cursor="not-allowed"; button.style.pointerEvents="none";
+            if (!/déjà connecté/i.test(button.textContent)) button.textContent="Vous êtes déjà connecté";
+            button.onclick=function(event){event.preventDefault();};
+            if(button.tagName==="A") button.removeAttribute("href");
           } else {
-            button.disabled = false;
-            button.removeAttribute("aria-disabled");
-            button.style.opacity = "";
-            button.style.cursor = "";
-            button.style.pointerEvents = "";
+            button.disabled=false; button.removeAttribute("aria-disabled"); button.removeAttribute("title");
+            button.style.opacity=""; button.style.cursor=""; button.style.pointerEvents=""; button.onclick=null;
           }
         }
       });
     }
   }
-  function checkSession() {
-    fetch("/protected/database/status", {credentials:"same-origin",cache:"no-store"})
-      .then(function (response) {
-        var connected = response.ok;
-        lastState = connected;
-        applySessionState(connected);
-      }).catch(function () {});
+  function checkSession(){
+    var id=++requestNumber;
+    fetch("/protected/database/status",{credentials:"same-origin",cache:"no-store"})
+      .then(function(response){if(id===requestNumber) applySessionState(response.ok);})
+      .catch(function(){if(id===requestNumber) applySessionState(false);});
   }
-  checkSession();
-  setInterval(checkSession, 5000);
-  new MutationObserver(checkSession).observe(document.documentElement,{childList:true,subtree:true});
+  function scheduleCheck(){if(refreshTimer) clearTimeout(refreshTimer);refreshTimer=setTimeout(checkSession,300);}
+  checkSession(); setInterval(checkSession,4000);
+  var nav=document.querySelector(".nav-menu");
+  if(nav) new MutationObserver(scheduleCheck).observe(nav,{childList:true,subtree:true});
+  window.addEventListener("pageshow",checkSession);
 })();
 </script>`;
+	html := strings.Replace(string(content), "</head>", `<style>.nav-menu a.auth-connected{color:#16a34a!important;font-weight:700!important}.home>section{box-sizing:border-box;margin:28px auto!important;padding:30px clamp(20px,4vw,44px)!important;border:1px solid #dce5ef;border-radius:18px;background:#fff;box-shadow:0 8px 26px rgba(15,23,42,.07)}.home>.hero{background:linear-gradient(135deg,#f0fdf4,#eff6ff);border-color:#bbf7d0}.home>.features{background:#f8fafc}.home>.beta{background:#f8fbff;border-color:#bfdbfe}.home>.database-info{background:#f7fdf9;border-color:#bbf7d0}.home>.cta{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-color:#bfdbfe;text-align:center}.home>section h2{margin-top:0;color:#12304a}.home>section p,.home>section li{line-height:1.75}.home .faq-section{background:#fffaf2;border-color:#fed7aa}.home .faq-section details{margin:12px 0;padding:15px 18px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}.home .faq-section summary{cursor:pointer;font-weight:700;color:#17324d}.home .faq-section details p{margin:12px 0 0}@media(max-width:640px){.home>section{margin:18px 12px!important;padding:22px 18px!important}}</style>`+"</head>", 1)
 	html := strings.Replace(string(content), "</body>", googleScript+"</body>", 1)
 	html = strings.Replace(html, "</body>", sessionScript+"</body>", 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
