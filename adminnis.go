@@ -154,3 +154,42 @@ func deleteUser(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Compte et données chiffrées supprimés"})
 }
+
+// deleteUser supprime le compte et ses paramètres chiffrés de la base centrale.
+// Cela ne supprime aucune donnée dans la base externe de l'utilisateur.
+func deleteUser(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Requête invalide", http.StatusBadRequest)
+		return
+	}
+	id := strings.TrimSpace(r.FormValue("user_id"))
+	if id == "" {
+		http.Error(w, "user_id manquant", http.StatusBadRequest)
+		return
+	}
+
+	db, err := dbConnec(os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"), os.Getenv("DB_HOST"), os.Getenv("DB_PORT"), os.Getenv("DB_DATABASE"))
+	if err != nil {
+		log.Printf("Connexion PostgreSQL impossible pendant la suppression : %v", err)
+		http.Error(w, "Erreur serveur", http.StatusInternalServerError)
+		return
+	}
+	defer db.Close()
+
+	result, err := db.ExecContext(r.Context(), "DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		log.Printf("Suppression du compte impossible : %v", err)
+		http.Error(w, "Suppression impossible", http.StatusInternalServerError)
+		return
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "Erreur serveur", http.StatusInternalServerError)
+		return
+	}
+	if affected == 0 {
+		http.Error(w, "Utilisateur introuvable", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
