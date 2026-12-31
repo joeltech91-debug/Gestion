@@ -21,11 +21,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := ensureUsersTable(); err != nil {
-		fmt.Printf("Initialisation de la base impossible : %v\n", err)
-		os.Exit(1)
-	}
-
 	r := chi.NewRouter()
 
 	// API : déclarer les routes avant le fallback du frontend.
