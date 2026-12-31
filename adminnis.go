@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -54,7 +53,6 @@ func dataAmins(w http.ResponseWriter, r *http.Request) {
 	for i := range destinations {
 		destinations[i] = new(any)
 	}
-
 	results := make([]map[string]any, 0)
 	for rows.Next() {
 		if err := rows.Scan(destinations...); err != nil {
@@ -86,7 +84,6 @@ func connexionAdmin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Requête invalide", http.StatusBadRequest)
 		return
 	}
-
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
 	emailVerify := strings.ToLower(strings.TrimSpace(os.Getenv("EMAIL")))
@@ -95,15 +92,9 @@ func connexionAdmin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/admins/connexion", http.StatusFound)
 		return
 	}
-
 	cookie := &http.Cookie{
-		Name:     "Autoriser",
-		Path:     "/",
-		Value:    os.Getenv("MOT_DE_PASSE"),
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   6000,
+		Name: "Autoriser", Path: "/", Value: os.Getenv("MOT_DE_PASSE"),
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 6000,
 	}
 	http.SetCookie(w, cookie)
 	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/admins/controller", http.StatusFound)
@@ -119,7 +110,6 @@ func active(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "user_id manquant", http.StatusBadRequest)
 		return
 	}
-
 	dateLimite := time.Now().Add(30 * 24 * time.Hour)
 	sqlDB, err := dbConnec(os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"), os.Getenv("DB_HOST"), os.Getenv("DB_PORT"), os.Getenv("DB_DATABASE"))
 	if err != nil {
@@ -144,10 +134,5 @@ func active(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Utilisateur introuvable", http.StatusNotFound)
 		return
 	}
-
 	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/admins/controller", http.StatusFound)
-}
-
-func _unusedAdminFmtGuard() {
-	_ = fmt.Sprintf
 }
