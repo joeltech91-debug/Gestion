@@ -16,6 +16,11 @@ func main() {
 	// Le fichier .env reste facultatif pour le développement local.
 	_ = godotenv.Load()
 
+	if err := ensureUsersTable(); err != nil {
+		fmt.Printf("Initialisation de la base impossible : %v\n", err)
+		os.Exit(1)
+	}
+
 	r := chi.NewRouter()
 
 	// API : déclarer les routes avant le fallback du frontend.
@@ -33,6 +38,7 @@ func main() {
 	})
 	r.With(AdminMiddleware).Get("/protected/data/admin", dataAmins)
 	r.With(AdminMiddleware).Post("/protected/data/acivate", active)
+	r.With(AdminMiddleware).Post("/protected/data/admin/delete", deleteUser)
 
 	// Sert le build Vite/React situé dans ./dist, y compris les routes SPA.
 	r.Handle("/*", http.HandlerFunc(serveFrontend))
