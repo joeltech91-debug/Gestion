@@ -4,24 +4,26 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
-	_ "github.com/go-sql-driver/mysql"
 	"github.com/joho/godotenv"
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		fmt.Println("Erreur lors de l'accés au variable d'evironnement")
-		return
-	}
+	// En production, les variables sont généralement injectées par l'hébergeur.
+	// Le fichier .env reste facultatif pour le développement local.
+	_ = godotenv.Load()
+
 	r := chi.NewRouter()
 
+	// API : déclarer les routes avant le fallback du frontend.
 	r.Post("/users/inscription", inscription)
 	r.Post("/users/connexion", connexion)
 	r.Post("/users/admins/connexion", connexionAdmin)
 	r.Post("/users/update", update)
+
 	r.Route("/protected", func(r chi.Router) {
 		r.Use(AuthMiddleware)
 		r.Get("/data", dataOnly)
@@ -32,8 +34,37 @@ func main() {
 	r.With(AdminMiddleware).Get("/protected/data/admin", dataAmins)
 	r.With(AdminMiddleware).Post("/protected/data/acivate", active)
 
-	if err := http.ListenAndServe(":"+os.Getenv("PORT"), r); err != nil {
-		fmt.Println("Erreur lors du lancement")
+	// Sert le build Vite/React situé dans ./dist, y compris les routes SPA.
+	r.Handle("/*", http.HandlerFunc(serveFrontend))
+
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+
+	addr := ":" + port
+	fmt.Printf("Serveur démarré sur %s\n", addr)
+	if err := http.ListenAndServe(addr, r); err != nil {
+		fmt.Printf("Erreur lors du lancement : %v\n", err)
+	}
+}
+
+func serveFrontend(w http.ResponseWriter, r *http.Request) {
+	const distDir = "dist"
+
+	// Nettoyer le chemin pour empêcher toute sortie du dossier dist.
+	relativePath := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), string(filepath.Separator))
+	filePath := filepath.Join(distDir, relativePath)
+
+	if info, err := os.Stat(filePath); err == nil && !info.IsDir() {
+		http.ServeFile(w, r, filePath)
 		return
 	}
+
+	indexPath := filepath.Join(distDir, "index.html")
+	if _, err := os.Stat(indexPath); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, indexPath)
 }
