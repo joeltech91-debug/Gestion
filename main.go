@@ -157,15 +157,26 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
         link.style.fontWeight = connected ? "700" : "";
       }
     }
-    if (connected && (location.pathname === "/" || location.pathname === "")) {
-      document.querySelectorAll("button.btn-primary").forEach(function (button) {
-        if (/créer (mon )?compte/i.test(button.textContent)) {
-          button.disabled = true;
-          button.setAttribute("aria-disabled", "true");
-          button.title = "Vous êtes déjà connecté";
-          button.style.opacity = "0.55";
-          button.style.cursor = "not-allowed";
-          button.textContent = "Vous êtes déjà connecté";
+    if (location.pathname === "/" || location.pathname === "") {
+      document.querySelectorAll("button.btn-primary, a.btn-primary").forEach(function (button) {
+        if (/créer (mon )?compte|commencer dès maintenant/i.test(button.textContent)) {
+          if (connected) {
+            button.disabled = true;
+            button.setAttribute("aria-disabled", "true");
+            button.title = "Vous êtes déjà connecté";
+            button.style.opacity = "0.55";
+            button.style.cursor = "not-allowed";
+            button.style.pointerEvents = "none";
+            button.textContent = "Vous êtes déjà connecté";
+            button.onclick = function (event) { event.preventDefault(); };
+            if (button.tagName === "A") button.removeAttribute("href");
+          } else {
+            button.disabled = false;
+            button.removeAttribute("aria-disabled");
+            button.style.opacity = "";
+            button.style.cursor = "";
+            button.style.pointerEvents = "";
+          }
         }
       });
     }
