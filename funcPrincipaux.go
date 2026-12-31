@@ -1,10 +1,9 @@
 package main
 
 import (
-	"encoding/json"
-	"golang.org/x/crypto/bcrypt"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
