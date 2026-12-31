@@ -186,8 +186,10 @@ CREATE TABLE IF NOT EXISTS public.users (
  date_limite TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS users_email_idx ON public.users (email);
 `
 	if _, err := sqlDB.ExecContext(ctx, schema); err != nil { return fmt.Errorf("création de public.users: %w", err) }
+	if _, err := sqlDB.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS users_email_idx ON public.users (email)"); err != nil {
+		return fmt.Errorf("création de l'index users_email_idx: %w", err)
+	}
 	return nil
 }
