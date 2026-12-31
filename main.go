@@ -25,6 +25,7 @@ func main() {
 
 	// API : déclarer les routes avant le fallback du frontend.
 	r.Post("/users/inscription", inscription)
+	r.Post("/users/database", saveDatabase)
 	r.Post("/users/connexion", connexion)
 	r.Post("/users/admins/connexion", connexionAdmin)
 	r.Post("/users/update", update)
@@ -32,6 +33,7 @@ func main() {
 	r.Route("/protected", func(r chi.Router) {
 		r.Use(AuthMiddleware)
 		r.Get("/data", dataOnly)
+		r.Get("/database/status", databaseStatus)
 		r.Get("/colonnes", recuperationColonnes)
 		r.Get("/data/tables", receiveTable)
 		r.Get("/verifyDate", verifyLimitedate)
