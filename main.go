@@ -92,14 +92,16 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
 	const googleScript = `<script>
 (function () {
   function setupGoogleLogin() {
-    if (!/\/(connexion|login)\/?$/.test(window.location.pathname)) return;
+    var path = window.location.pathname;
+    var isSignup = /\/(inscription|register|signup)\/?$/.test(path);
+    if (!isSignup && !/\/(connexion|login)\/?$/.test(path)) return;
     var form = document.querySelector(".auth-form");
     if (!form || document.getElementById("google-signin")) return;
     var holder = document.createElement("div");
     holder.id = "google-signin";
     holder.style.cssText = "display:flex;justify-content:center;margin:18px 0";
     var separator = document.createElement("p");
-    separator.textContent = "Ou continuer avec";
+    separator.textContent = "Ou " + (isSignup ? "créer un compte" : "se connecter") + " avec";
     separator.style.cssText = "text-align:center;color:#777;margin:12px 0";
     var submit = form.querySelector('button[type="submit"]');
     if (submit) { form.insertBefore(separator, submit); form.insertBefore(holder, submit); }
@@ -125,7 +127,7 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
               .catch(function (error) { alert(error.message || "Connexion Google impossible"); });
           }
         });
-        google.accounts.id.renderButton(holder, {theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:280});
+        google.accounts.id.renderButton(holder, {theme:"outline",size:"large",shape:"rectangular",text:isSignup ? "signup_with" : "signin_with",width:280});
       };
       document.head.appendChild(script);
     }).catch(function (error) { console.warn(error); });
