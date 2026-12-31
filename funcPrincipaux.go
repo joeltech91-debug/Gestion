@@ -56,17 +56,18 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	encryptUserName, err := encrypt(r.FormValue("dbUserName"))
+	// La configuration MySQL sera ajoutée depuis le Dashboard après la création du compte.
+	encryptUserName, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptPassword, err := encrypt(r.FormValue("dbPassword"))
+	encryptPassword, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptHost, err := encrypt(r.FormValue("dbHost"))
+	encryptHost, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptPort, err := encrypt(r.FormValue("dbPort"))
+	encryptPort, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptName, err := encrypt(r.FormValue("dbName"))
+	encryptName, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptTableName, err := encrypt(r.FormValue("dbdbTableName"))
+	encryptTableName, err := encrypt("")
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
 
 	idBytes := make([]byte, 32)
@@ -112,6 +113,49 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 		Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 2592000,
 	})
 	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/dashboard", http.StatusFound)
+}
+
+
+func saveDatabase(w http.ResponseWriter, r *http.Request) {
+	userID := cookieRecuperation(w, r, "user_id")
+	if userID == "nil" { http.Error(w, "Veuillez vous connecter", http.StatusUnauthorized); return }
+	if err := r.ParseForm(); err != nil { http.Error(w, "Formulaire invalide", http.StatusBadRequest); return }
+	user := strings.TrimSpace(r.FormValue("dbUserName"))
+	password := r.FormValue("dbPassword")
+	host := strings.TrimSpace(r.FormValue("dbHost"))
+	port := strings.TrimSpace(r.FormValue("dbPort"))
+	name := strings.TrimSpace(r.FormValue("dbName"))
+	table := strings.TrimSpace(r.FormValue("dbTableName"))
+	if user == "" || password == "" || host == "" || name == "" || table == "" { http.Error(w, "Tous les champs MySQL sont obligatoires", http.StatusBadRequest); return }
+	if port == "" { port = "3306" }
+	testDB, err := dbConnecExternal(user, password, host, port, name)
+	if err != nil { log.Printf("Test de connexion MySQL échoué pour l'utilisateur %s : %v", userID, err); http.Error(w, "Connexion MySQL impossible. Vérifiez l'hôte, le port et les identifiants.", http.StatusBadGateway); return }
+	defer testDB.Close()
+	values := []string{user, password, host, port, name, table}
+	encrypted := make([]*EncryptedData, len(values))
+	for i, value := range values { encrypted[i], err = encrypt(value); if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return } }
+	db, err := dbConnec()
+	if err != nil { http.Error(w, "Base centrale indisponible", http.StatusServiceUnavailable); return }
+	defer db.Close()
+	_, err = db.ExecContext(r.Context(), `UPDATE users SET
+	 db_user_name_iv=$1, db_password_iv=$2, db_host_iv=$3, db_port_iv=$4, db_name_iv=$5, db_table_name_iv=$6,
+	 db_user_name_data=$7, db_password_data=$8, db_host_data=$9, db_port_data=$10, db_name_data=$11, db_table_name_data=$12,
+	 db_user_name_tag=$13, db_password_tag=$14, db_host_tag=$15, db_port_tag=$16, db_name_tag=$17, db_table_name_tag=$18
+	 WHERE id=$19`,
+	 encrypted[0].IV, encrypted[1].IV, encrypted[2].IV, encrypted[3].IV, encrypted[4].IV, encrypted[5].IV,
+	 encrypted[0].Data, encrypted[1].Data, encrypted[2].Data, encrypted[3].Data, encrypted[4].Data, encrypted[5].Data,
+	 encrypted[0].Tag, encrypted[1].Tag, encrypted[2].Tag, encrypted[3].Tag, encrypted[4].Tag, encrypted[5].Tag, userID)
+	if err != nil { log.Printf("Enregistrement MySQL impossible : %v", err); http.Error(w, "Enregistrement impossible", http.StatusInternalServerError); return }
+	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/dashboard", http.StatusSeeOther)
+}
+
+func databaseStatus(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(userInfosKey).(UserInfos)
+	if !ok { http.Error(w, "Session invalide", http.StatusUnauthorized); return }
+	table, err := decrypt(user.DbTableNameIv, user.DbTableNameData, user.DbTableNameTag)
+	if err != nil { http.Error(w, "Configuration illisible", http.StatusInternalServerError); return }
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]bool{"configured": strings.TrimSpace(table) != ""})
 }
 
 var (
