@@ -131,6 +131,12 @@ func saveDatabase(w http.ResponseWriter, r *http.Request) {
 	testDB, err := dbConnecExternal(user, password, host, port, name)
 	if err != nil { log.Printf("Test de connexion MySQL échoué pour l'utilisateur %s : %v", userID, err); http.Error(w, "Connexion MySQL impossible. Vérifiez l'hôte, le port et les identifiants.", http.StatusBadGateway); return }
 	defer testDB.Close()
+	rows, err := testDB.QueryContext(r.Context(), "SELECT * FROM "+quoteMySQLIdentifier(table)+" LIMIT 0")
+	if err != nil {
+		http.Error(w, "La table MySQL indiquée est introuvable ou inaccessible", http.StatusBadRequest)
+		return
+	}
+	_ = rows.Close()
 	values := []string{user, password, host, port, name, table}
 	encrypted := make([]*EncryptedData, len(values))
 	for i, value := range values { encrypted[i], err = encrypt(value); if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return } }
