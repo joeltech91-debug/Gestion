@@ -36,7 +36,8 @@ func dataAmins(w http.ResponseWriter, r *http.Request) {
 	}
 	defer sqlDB.Close()
 
-	rows, err := sqlDB.QueryContext(r.Context(), "SELECT id, full_name, email, is_active FROM users ORDER BY full_name")
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	rows, err := sqlDB.QueryContext(r.Context(), "SELECT id, full_name, email, is_active FROM users WHERE ($1 = '' OR full_name ILIKE $2 OR email ILIKE $2 OR id ILIKE $2) ORDER BY full_name", search, "%"+search+"%")
 	if err != nil {
 		log.Printf("Erreur de récupération des utilisateurs : %v", err)
 		http.Error(w, "Erreur serveur", http.StatusInternalServerError)
