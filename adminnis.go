@@ -137,3 +137,20 @@ func active(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/admins/controller", http.StatusFound)
 }
+
+// deleteUser supprime uniquement le compte sélectionné dans la base centrale.
+func deleteUser(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil { http.Error(w, "Requête invalide", http.StatusBadRequest); return }
+	id := strings.TrimSpace(r.FormValue("user_id"))
+	if id == "" { http.Error(w, "user_id manquant", http.StatusBadRequest); return }
+	db, err := dbConnec(os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"), os.Getenv("DB_HOST"), os.Getenv("DB_PORT"), os.Getenv("DB_DATABASE"))
+	if err != nil { log.Printf("Connexion PostgreSQL impossible : %v", err); http.Error(w, "Erreur serveur", http.StatusInternalServerError); return }
+	defer db.Close()
+	result, err := db.ExecContext(r.Context(), "DELETE FROM users WHERE id = $1", id)
+	if err != nil { log.Printf("Suppression utilisateur impossible : %v", err); http.Error(w, "Suppression impossible", http.StatusInternalServerError); return }
+	count, err := result.RowsAffected()
+	if err != nil { http.Error(w, "Erreur serveur", http.StatusInternalServerError); return }
+	if count == 0 { http.Error(w, "Utilisateur introuvable", http.StatusNotFound); return }
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Compte et données chiffrées supprimés"})
+}
