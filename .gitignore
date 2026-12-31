@@ -1,0 +1,15 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Go build output
+/app
+/app.exe
+*.test
+*.out
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
