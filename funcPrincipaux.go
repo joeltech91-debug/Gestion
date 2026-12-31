@@ -3,8 +3,6 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -39,7 +37,6 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sqlDB.Close()
-
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulaire invalide", http.StatusBadRequest)
 		return
@@ -50,35 +47,26 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 	fullName := strings.TrimSpace(name + " " + firstName)
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
-	passwordConfirm := r.FormValue("passwordConfirm")
-
 	if name == "" || firstName == "" || email == "" || password == "" {
 		http.Error(w, "Tous les champs obligatoires doivent être remplis", http.StatusBadRequest)
 		return
 	}
-	if password != passwordConfirm {
+	if password != r.FormValue("passwordConfirm") {
 		http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/inscription?error=403", http.StatusFound)
 		return
 	}
 
-	dbHost := r.FormValue("dbHost")
-	dbPort := r.FormValue("dbPort")
-	dbName := r.FormValue("dbName")
-	dbUserName := r.FormValue("dbUserName")
-	dbPassword := r.FormValue("dbPassword")
-	dbTableName := r.FormValue("dbdbTableName")
-
-	encryptUserName, err := encrypt(dbUserName)
+	encryptUserName, err := encrypt(r.FormValue("dbUserName"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptPassword, err := encrypt(dbPassword)
+	encryptPassword, err := encrypt(r.FormValue("dbPassword"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptHost, err := encrypt(dbHost)
+	encryptHost, err := encrypt(r.FormValue("dbHost"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptPort, err := encrypt(dbPort)
+	encryptPort, err := encrypt(r.FormValue("dbPort"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptName, err := encrypt(dbName)
+	encryptName, err := encrypt(r.FormValue("dbName"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
-	encryptTableName, err := encrypt(dbTableName)
+	encryptTableName, err := encrypt(r.FormValue("dbdbTableName"))
 	if err != nil { http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError); return }
 
 	idBytes := make([]byte, 32)
@@ -87,7 +75,6 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := hex.EncodeToString(idBytes)
-
 	hash, err := hashPassword(password)
 	if err != nil {
 		http.Error(w, "Erreur lors de la sécurisation du mot de passe", http.StatusInternalServerError)
@@ -105,8 +92,7 @@ func inscription(w http.ResponseWriter, r *http.Request) {
 			$1, $2, $3, $4, $5, $6,
 			$7, $8, $9, $10, $11, $12,
 			$13, $14, $15, $16, $17, $18,
-			$19, $20, $21, $22, $23, $24,
-			$25
+			$19, $20, $21, $22, $23, $24, $25
 		)
 	`,
 		id, name, firstName, fullName, email, hash,
@@ -142,14 +128,13 @@ func connexion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sqlDB.Close()
-
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulaire invalide", http.StatusBadRequest)
 		return
 	}
+
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
-
 	mutex.Lock()
 	remaining, exists := failedLogin[email]
 	blocked := exists && remaining <= 0
@@ -167,7 +152,6 @@ func connexion(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/connexion?error=401", http.StatusFound)
 		return
 	}
-
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
 		updateFailedLogin(email)
 		http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/connexion?error=401Unautorized", http.StatusFound)
@@ -190,7 +174,6 @@ func updateFailedLogin(email string) {
 		failedLogin[email]--
 	}
 	mutex.Unlock()
-
 	go func(email string) {
 		time.Sleep(24 * time.Hour)
 		resetFailedLogin(email)
@@ -211,11 +194,11 @@ func update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sqlDB.Close()
-
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Formulaire invalide", http.StatusBadRequest)
 		return
 	}
+
 	userID := cookieRecuperation(w, r, "user_id")
 	if userID == "nil" {
 		http.Error(w, "Session invalide", http.StatusUnauthorized)
@@ -226,7 +209,6 @@ func update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Nom de table manquant", http.StatusBadRequest)
 		return
 	}
-
 	encrypted, err := encrypt(table)
 	if err != nil {
 		http.Error(w, "Erreur de chiffrement", http.StatusInternalServerError)
@@ -251,9 +233,4 @@ func update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, strings.TrimRight(os.Getenv("FONT_URL"), "/")+"/dashboard", http.StatusFound)
-}
-
-func _unusedJSONGuard() {
-	_ = json.Valid
-	_ = fmt.Sprintf
 }
