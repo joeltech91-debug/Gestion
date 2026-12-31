@@ -174,10 +174,8 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
     fetch("/protected/database/status", {credentials:"same-origin",cache:"no-store"})
       .then(function (response) {
         var connected = response.ok;
-        if (lastState !== connected) {
-          lastState = connected;
-          applySessionState(connected);
-        }
+        lastState = connected;
+        applySessionState(connected);
       }).catch(function () {});
   }
   checkSession();
