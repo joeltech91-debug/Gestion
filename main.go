@@ -16,6 +16,11 @@ func main() {
 	// Le fichier .env reste facultatif pour le développement local.
 	_ = godotenv.Load()
 
+	if err := initDatabase(); err != nil {
+		fmt.Printf("Initialisation de la base centrale impossible : %v\\n", err)
+		os.Exit(1)
+	}
+
 	if err := ensureUsersTable(); err != nil {
 		fmt.Printf("Initialisation de la base impossible : %v\n", err)
 		os.Exit(1)
@@ -37,6 +42,7 @@ func main() {
 		r.Get("/verifyDate", verifyLimitedate)
 	})
 	r.With(AdminMiddleware).Get("/protected/data/admin", dataAmins)
+	r.With(AdminMiddleware).Post("/protected/data/admin/delete", deleteUser)
 	r.With(AdminMiddleware).Post("/protected/data/acivate", active)
 	r.With(AdminMiddleware).Post("/protected/data/admin/delete", deleteUser)
 
