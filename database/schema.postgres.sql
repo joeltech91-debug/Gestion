@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.users (
     db_table_name_tag TEXT NOT NULL,
 
     is_active INTEGER NOT NULL DEFAULT 1,
-    date_limite TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    date_limite TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
