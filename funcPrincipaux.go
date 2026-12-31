@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"crypto/rand"
 	"encoding/hex"
 	"log"
