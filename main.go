@@ -67,7 +67,11 @@ func serveFrontend(w http.ResponseWriter, r *http.Request) {
 	filePath := filepath.Join(distDir, relativePath)
 
 	if info, err := os.Stat(filePath); err == nil && !info.IsDir() {
-		http.ServeFile(w, r, filePath)
+		if filepath.Clean(filePath) == filepath.Clean(filepath.Join(distDir, "index.html")) {
+			serveIndexWithGoogle(w, r, filePath)
+		} else {
+			http.ServeFile(w, r, filePath)
+		}
 		return
 	}
 
@@ -76,11 +80,7 @@ func serveFrontend(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if strings.EqualFold(filepath.Base(filePath), "index.html") || r.URL.Path == "/" {
-		serveIndexWithGoogle(w, r, indexPath)
-		return
-	}
-	http.ServeFile(w, r, indexPath)
+	serveIndexWithGoogle(w, r, indexPath)
 }
 
 func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath string) {
@@ -92,7 +92,7 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
 	const googleScript = `<script>
 (function () {
   function setupGoogleLogin() {
-    if (!/\\/(connexion|login)\\/?$/.test(window.location.pathname)) return;
+    if (!/\/(connexion|login)\/?$/.test(window.location.pathname)) return;
     var form = document.querySelector(".auth-form");
     if (!form || document.getElementById("google-signin")) return;
     var holder = document.createElement("div");
