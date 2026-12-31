@@ -10,17 +10,19 @@ Le serveur Go sert les fichiers statiques et renvoie `dist/index.html` pour les 
 
 ## Configuration Supabase
 
-Copier `.env.example` vers `.env` en local, puis renseigner les valeurs depuis **Supabase → Project Settings → Database → Connection string**.
+L'application utilise une seule variable pour la base centrale : `DATABASE_URL`.
 
-Variables obligatoires :
-- `DB_HOST` : hôte PostgreSQL Supabase (ou hôte du Session Pooler).
-- `DB_PORT` : généralement `5432` pour la connexion directe ou le Session Pooler.
-- `DB_DATABASE` : généralement `postgres`.
-- `DB_USER` : utilisateur fourni par Supabase (avec le pooler, le nom d'utilisateur peut inclure le project ref).
-- `DB_PASSWORD` : mot de passe PostgreSQL.
-- `DB_SSLMODE=require` : TLS activé.
+Dans Render → **Environment**, ajoute uniquement :
 
-Sur un hébergeur qui ne prend pas en charge IPv6, utiliser l'adresse **Session Pooler** fournie par Supabase plutôt que supposer que l'hôte direct est joignable. Ne jamais committer le fichier `.env` ni publier le mot de passe.
+- `DATABASE_URL` : l'URL PostgreSQL fournie par **Supabase → Project Settings → Database → Connection string**. Choisis de préférence le format URI, puis remplace le mot de passe indiqué par le mot de passe de ta base.
+
+L'URL doit avoir cette forme :
+
+```text
+postgresql://postgres:[MOT_DE_PASSE]@[HOTE]:5432/postgres?sslmode=require
+```
+
+Si la connexion directe ne fonctionne pas depuis l'hébergeur, utilise l'URI **Session Pooler** fournie par Supabase. Ne publie jamais cette URL et ne la place pas dans GitHub.
 
 ## Initialiser le schéma
 
