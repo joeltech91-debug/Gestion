@@ -5,260 +5,221 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
-//-----------------------------TOUTES LES FONCTIONS A OPTIMISER/AMELIORER ------------------------------------
-
-func useConnect(r *http.Request) (*sql.DB) {
+func useConnect(r *http.Request) *sql.DB {
 	user := r.Context().Value(userInfosKey)
-	dataUser := user.(UserInfos)
-
-	userName, err := decrypt(dataUser.DbUserNameIv,dataUser.DbUserNameData,dataUser.DbUserNameTag)
-	if err != nil {
-		fmt.Println("erreur recuperation du nom")
+	dataUser, ok := user.(UserInfos)
+	if !ok {
 		return nil
 	}
 
-	userPassword, err := decrypt(dataUser.DbPasswordIv,dataUser.DbPasswordData,dataUser.DbPasswordTag)
+	userName, err := decrypt(dataUser.DbUserNameIv, dataUser.DbUserNameData, dataUser.DbUserNameTag)
 	if err != nil {
-		fmt.Println("erreur recuperation")
+		fmt.Println("Erreur de déchiffrement du nom de base externe")
+		return nil
+	}
+	userPassword, err := decrypt(dataUser.DbPasswordIv, dataUser.DbPasswordData, dataUser.DbPasswordTag)
+	if err != nil {
+		fmt.Println("Erreur de déchiffrement du mot de passe de base externe")
+		return nil
+	}
+	userHost, err := decrypt(dataUser.DbHostIv, dataUser.DbHostData, dataUser.DbHostTag)
+	if err != nil {
+		fmt.Println("Erreur de déchiffrement de l'hôte externe")
+		return nil
+	}
+	userPort, err := decrypt(dataUser.DbPortIv, dataUser.DbPortData, dataUser.DbPortTag)
+	if err != nil {
+		fmt.Println("Erreur de déchiffrement du port externe")
+		return nil
+	}
+	userDbName, err := decrypt(dataUser.DbNameIv, dataUser.DbNameData, dataUser.DbNameTag)
+	if err != nil {
+		fmt.Println("Erreur de déchiffrement du nom de base externe")
 		return nil
 	}
 
-	userHost, err := decrypt(dataUser.DbHostIv,dataUser.DbHostData,dataUser.DbHostTag)
+	sqlDB, err := dbConnecExternal(userName, userPassword, userHost, userPort, userDbName)
 	if err != nil {
-		fmt.Println("erreur recuperation")
+		fmt.Printf("Connexion à la base MySQL externe impossible : %v\n", err)
 		return nil
 	}
-
-	userPort, err := decrypt(dataUser.DbPortIv,dataUser.DbPortData,dataUser.DbPortTag)
-	if err != nil {
-		fmt.Println("erreur recuperation")
-		return nil
-	}
-
-	userDbName, err := decrypt(dataUser.DbNameIv,dataUser.DbNameData,dataUser.DbNameTag)
-	if err != nil {
-		fmt.Println("erreur recuperation")
-		return nil
-	}
-
-	sql,err := dbConnec(userName,userPassword,userHost,userPort,userDbName)
-	if err != nil {
-		fmt.Println("Impossible se s'y connecter")
-	}
-
-	return sql
+	return sqlDB
 }
 
-//FONCTION POUR LES TABLES
+// Les noms de tables ne peuvent pas être passés comme paramètres SQL.
+// On les échappe donc comme identifiants MySQL, y compris les noms qualifiés.
+func quoteMySQLIdentifier(identifier string) string {
+	parts := strings.Split(identifier, ".")
+	for i, part := range parts {
+		part = strings.TrimSpace(part)
+		parts[i] = "`" + strings.ReplaceAll(part, "`", "``") + "`"
+	}
+	return strings.Join(parts, ".")
+}
 
-func receiveTable(w http.ResponseWriter, r *http.Request){
-	sql:= useConnect(r)
+func receiveTable(w http.ResponseWriter, r *http.Request) {
+	sqlDB := useConnect(r)
+	if sqlDB == nil {
+		http.Error(w, "Connexion à la base de données externe impossible", http.StatusBadGateway)
+		return
+	}
+	defer sqlDB.Close()
 
-	quary := `
+	rows, err := sqlDB.QueryContext(r.Context(), `
 		SELECT table_name
 		FROM information_schema.tables
-		WHERE table_schema = DATABASE()
-	`
-	rows, err := sql.Query(quary)
+		WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
+		ORDER BY table_name
+	`)
 	if err != nil {
+		http.Error(w, "Impossible de récupérer les tables", http.StatusBadGateway)
 		return
-	}	
-	defer sql.Close()
+	}
+	defer rows.Close()
 
-	var tables []string
+	tables := make([]string, 0)
 	for rows.Next() {
 		var table string
 		if err := rows.Scan(&table); err != nil {
-			fmt.Println("Erreur: ",err)
+			http.Error(w, "Erreur de lecture des tables", http.StatusInternalServerError)
+			return
 		}
 		tables = append(tables, table)
 	}
-	json.NewEncoder(w).Encode(tables)
+	if err := rows.Err(); err != nil {
+		http.Error(w, "Erreur de lecture des tables", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(tables)
 }
 
-//FONTION POUR LES DONNEES DES TABLES
-
 func dataOnly(w http.ResponseWriter, r *http.Request) {
-	user := r.Context().Value(userInfosKey)
-	dataUser := user.(UserInfos)
-
-	userTableName, err := decrypt(dataUser.DbTableNameIv,dataUser.DbTableNameData,dataUser.DbTableNameTag)
+	user, ok := r.Context().Value(userInfosKey).(UserInfos)
+	if !ok {
+		http.Error(w, "Session invalide", http.StatusUnauthorized)
+		return
+	}
+	tableName, err := decrypt(user.DbTableNameIv, user.DbTableNameData, user.DbTableNameTag)
 	if err != nil {
-		fmt.Println("erreur recuperation")
+		http.Error(w, "Configuration de table invalide", http.StatusBadRequest)
 		return
 	}
 
-	sql := useConnect(r)   
-	rows, err := sql.Query("SELECT * FROM " + userTableName)
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{
-			"Erreur":"Cette la table n'existe pas dans votre base de données veuillez choisir une autre",
-		})
-		fmt.Printf("Erreur lors de la recuperation des données de la table %s",userTableName)
+	sqlDB := useConnect(r)
+	if sqlDB == nil {
+		http.Error(w, "Connexion à la base de données externe impossible", http.StatusBadGateway)
 		return
-	}	
-	defer sql.Close()
+	}
+	defer sqlDB.Close()
 
-	colonnes, err := rows.Columns()
+	rows, err := sqlDB.QueryContext(r.Context(), "SELECT * FROM "+quoteMySQLIdentifier(tableName))
 	if err != nil {
+		http.Error(w, "La table sélectionnée est introuvable ou inaccessible", http.StatusBadGateway)
 		return
 	}
-	nombreColonne := len(colonnes)
-	destinations := make([]any, nombreColonne)
-	for i := range destinations {
-		destinations[i] = new(any)
-	}
-	var resultats []map[string]any
-	for rows.Next() {
-		err := rows.Scan(destinations...)
-		if err != nil {
-			return
-		}
-		ligne := make(map[string]any)
-		for i, colName := range colonnes {
-			valeur := *(destinations[i].(*any))
-			if b, ok := valeur.([]byte); ok {
-				ligne[colName] = string(b)
-			} else {
-				ligne[colName] = valeur
-			}
-		}
-		resultats = append(resultats, ligne)
-	}
-	if err := rows.Err(); err != nil {
-		fmt.Println("Oui")
-		return
-	}
-	json.NewEncoder(w).Encode(resultats)
+	defer rows.Close()
+	writeRowsAsJSON(w, rows)
 }
 
 func recuperationColonnes(w http.ResponseWriter, r *http.Request) {
-	user := r.Context().Value(userInfosKey)
-	dataUser := user.(UserInfos)
-	
-	userTableName, err := decrypt(dataUser.DbTableNameIv,dataUser.DbTableNameData,dataUser.DbTableNameTag)
+	user, ok := r.Context().Value(userInfosKey).(UserInfos)
+	if !ok {
+		http.Error(w, "Session invalide", http.StatusUnauthorized)
+		return
+	}
+	tableName, err := decrypt(user.DbTableNameIv, user.DbTableNameData, user.DbTableNameTag)
 	if err != nil {
-		fmt.Println("erreur du decodage")
+		http.Error(w, "Configuration de table invalide", http.StatusBadRequest)
 		return
 	}
 
-	sql := useConnect(r)   
-	rows, err := sql.Query("SELECT * FROM " + userTableName)
-
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{
-			"Erreur":"Cette la table n'existe pas dans votre base de données veuillez choisir une autre",
-		})
-		fmt.Printf("Erreur lors de la recuperation des données de la table %s",userTableName)
+	sqlDB := useConnect(r)
+	if sqlDB == nil {
+		http.Error(w, "Connexion à la base de données externe impossible", http.StatusBadGateway)
 		return
 	}
-	defer sql.Close()
+	defer sqlDB.Close()
 
-	colonnes, err := rows.Columns()
+	rows, err := sqlDB.QueryContext(r.Context(), "SELECT * FROM "+quoteMySQLIdentifier(tableName)+" LIMIT 0")
 	if err != nil {
+		http.Error(w, "La table sélectionnée est introuvable ou inaccessible", http.StatusBadGateway)
 		return
 	}
-	json.NewEncoder(w).Encode(colonnes)
+	defer rows.Close()
+
+	columns, err := rows.Columns()
+	if err != nil {
+		http.Error(w, "Impossible de lire les colonnes", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(columns)
 }
 
-// func mask(name string) string {
-// 	runes := []rune(name)
-// 	lenght := len(runes)
-
-// 	first := string(runes[0])
-// 	last := string(runes[lenght-1])
-
-// 	middle := strings.Repeat("*",lenght-2)
-
-// 	return first + middle + last
-// }
-
-// func currentValue(w http.ResponseWriter, r *http.Request){
-// 	user := r.Context().Value(userInfosKey)
-// 	dataUser := user.(UserInfos)
-
-// 	userName, err := decrypt(dataUser.DbUserNameIv,dataUser.DbUserNameData,dataUser.DbUserNameTag)
-// 	if err != nil {
-// 		fmt.Println("erreur recuperation du nom")
-// 		return 
-// 	}
-
-// 	userPassword, err := decrypt(dataUser.DbPasswordIv,dataUser.DbPasswordData,dataUser.DbPasswordTag)
-// 	if err != nil {
-// 		fmt.Println("erreur recuperation")
-// 		return 
-// 	}
-
-// 	userHost, err := decrypt(dataUser.DbHostIv,dataUser.DbHostData,dataUser.DbHostTag)
-// 	if err != nil {
-// 		fmt.Println("erreur recuperation")
-// 		return
-// 	}
-
-// 	userPort, err := decrypt(dataUser.DbPortIv,dataUser.DbPortData,dataUser.DbPortTag)
-// 	if err != nil {
-// 		fmt.Println("erreur recuperation")
-// 		return 
-// 	}
-
-// 	userDbName, err := decrypt(dataUser.DbNameIv,dataUser.DbNameData,dataUser.DbNameTag)
-// 	if err != nil {
-// 		fmt.Println("erreur recuperation")
-// 		return 
-// 	}
-
-// 	userTableName, err := decrypt(dataUser.DbTableNameIv,dataUser.DbTableNameData,dataUser.DbTableNameTag)
-// 	if err != nil {
-// 		fmt.Println("erreur du decodage")
-// 		return
-// 	}
-
-// 	maskName := mask(userName)
-// 	maskPassword := mask(userPassword)
-// 	maskHost := mask(userHost)
-// 	maskPort := mask(userPort)
-// 	maskDbName := mask(userDbName)
-// 	maskTableName := mask(userTableName)
-
-// 	current := []string{
-// 		maskName,
-// 		maskPassword,
-// 		maskHost,
-// 		maskPort,
-// 		maskDbName,
-// 		maskTableName,
-// 	}
-// 	json.NewEncoder(w).Encode(current)
-// }
-
-
-func verifyLimitedate(w http.ResponseWriter, r *http.Request){
-	user := r.Context().Value(userInfosKey)
-	dataUser := user.(UserInfos)
-	
-	now := time.Now()
-	dateLimite := dataUser.DateLimite
-	isActive := dataUser.IsActive
-	
-	userTableName, err := decrypt(dataUser.DbTableNameIv,dataUser.DbTableNameData,dataUser.DbTableNameTag)
+func writeRowsAsJSON(w http.ResponseWriter, rows *sql.Rows) {
+	columns, err := rows.Columns()
 	if err != nil {
-		fmt.Println("erreur du decodage")
+		http.Error(w, "Impossible de lire les colonnes", http.StatusInternalServerError)
 		return
 	}
-	
-	if dateLimite.Before(now) {
-		json.NewEncoder(w).Encode(map[string]any{
-			"is_inactive":isActive,
-		})
+	destinations := make([]any, len(columns))
+	for i := range destinations {
+		destinations[i] = new(any)
+	}
+
+	results := make([]map[string]any, 0)
+	for rows.Next() {
+		if err := rows.Scan(destinations...); err != nil {
+			http.Error(w, "Erreur de lecture des données", http.StatusInternalServerError)
+			return
+		}
+		line := make(map[string]any, len(columns))
+		for i, column := range columns {
+			value := *(destinations[i].(*any))
+			if b, ok := value.([]byte); ok {
+				line[column] = string(b)
+			} else {
+				line[column] = value
+			}
+		}
+		results = append(results, line)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "Erreur de lecture des données", http.StatusInternalServerError)
 		return
 	}
-	formate := dateLimite.Local().Format("02 January 2006 à 15:04 ")
-	json.NewEncoder(w).Encode(map[string]any{
-		"date_limite":formate,
-		"is_active":isActive,
-		"current_table":userTableName,
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(results)
+}
+
+func verifyLimitedate(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(userInfosKey).(UserInfos)
+	if !ok {
+		http.Error(w, "Session invalide", http.StatusUnauthorized)
+		return
+	}
+
+	now := time.Now()
+	if user.DateLimite.Before(now) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"is_inactive": user.IsActive})
+		return
+	}
+
+	tableName, err := decrypt(user.DbTableNameIv, user.DbTableNameData, user.DbTableNameTag)
+	if err != nil {
+		http.Error(w, "Configuration de table invalide", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"date_limite":   user.DateLimite.Local().Format("02 January 2006 à 15:04 "),
+		"is_active":     user.IsActive,
+		"current_table": tableName,
 	})
 }
