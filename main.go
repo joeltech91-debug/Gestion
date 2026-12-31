@@ -44,7 +44,6 @@ func main() {
 	r.With(AdminMiddleware).Get("/protected/data/admin", dataAmins)
 	r.With(AdminMiddleware).Post("/protected/data/admin/delete", deleteUser)
 	r.With(AdminMiddleware).Post("/protected/data/acivate", active)
-	r.With(AdminMiddleware).Post("/protected/data/admin/delete", deleteUser)
 
 	// Sert le build Vite/React situé dans ./dist, y compris les routes SPA.
 	r.Handle("/*", http.HandlerFunc(serveFrontend))
