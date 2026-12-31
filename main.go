@@ -139,7 +139,54 @@ func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath stri
   setTimeout(function(){ observer.disconnect(); }, 10000);
 })();
 </script>`;
+	const sessionScript = `<script>
+(function () {
+  var lastState = null;
+  function applySessionState(connected) {
+    var nav = document.querySelector(".nav-menu");
+    if (nav) {
+      var link = nav.querySelector('a[data-auth-link="true"]') ||
+        Array.from(nav.querySelectorAll("a")).find(function (a) {
+          return /^(Connexion|Connecté)$/.test(a.textContent.trim());
+        });
+      if (link) {
+        link.dataset.authLink = "true";
+        link.textContent = connected ? "Connecté" : "Connexion";
+        link.href = connected ? "/dashboard" : "/connexion";
+        link.style.color = connected ? "#16a34a" : "";
+        link.style.fontWeight = connected ? "700" : "";
+      }
+    }
+    if (connected && (location.pathname === "/" || location.pathname === "")) {
+      document.querySelectorAll("button.btn-primary").forEach(function (button) {
+        if (/créer (mon )?compte/i.test(button.textContent)) {
+          button.disabled = true;
+          button.setAttribute("aria-disabled", "true");
+          button.title = "Vous êtes déjà connecté";
+          button.style.opacity = "0.55";
+          button.style.cursor = "not-allowed";
+          button.textContent = "Vous êtes déjà connecté";
+        }
+      });
+    }
+  }
+  function checkSession() {
+    fetch("/protected/database/status", {credentials:"same-origin",cache:"no-store"})
+      .then(function (response) {
+        var connected = response.ok;
+        if (lastState !== connected) {
+          lastState = connected;
+          applySessionState(connected);
+        }
+      }).catch(function () {});
+  }
+  checkSession();
+  setInterval(checkSession, 5000);
+  new MutationObserver(checkSession).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>`;
 	html := strings.Replace(string(content), "</body>", googleScript+"</body>", 1)
+	html = strings.Replace(html, "</body>", sessionScript+"</body>", 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(html))
 }
