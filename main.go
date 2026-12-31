@@ -27,6 +27,8 @@ func main() {
 	r.Post("/users/inscription", inscription)
 	r.Post("/users/database", saveDatabase)
 	r.Post("/users/connexion", connexion)
+	r.Get("/auth/google/config", googleConfig)
+	r.Post("/auth/google", googleConnexion)
 	r.Post("/users/admins/connexion", connexionAdmin)
 	r.Post("/users/update", update)
 
@@ -74,5 +76,68 @@ func serveFrontend(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if strings.EqualFold(filepath.Base(filePath), "index.html") || r.URL.Path == "/" {
+		serveIndexWithGoogle(w, r, indexPath)
+		return
+	}
 	http.ServeFile(w, r, indexPath)
+}
+
+func serveIndexWithGoogle(w http.ResponseWriter, r *http.Request, indexPath string) {
+	content, err := os.ReadFile(indexPath)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	const googleScript = `<script>
+(function () {
+  function setupGoogleLogin() {
+    if (!/\\/(connexion|login)\\/?$/.test(window.location.pathname)) return;
+    var form = document.querySelector(".auth-form");
+    if (!form || document.getElementById("google-signin")) return;
+    var holder = document.createElement("div");
+    holder.id = "google-signin";
+    holder.style.cssText = "display:flex;justify-content:center;margin:18px 0";
+    var separator = document.createElement("p");
+    separator.textContent = "Ou continuer avec";
+    separator.style.cssText = "text-align:center;color:#777;margin:12px 0";
+    var submit = form.querySelector('button[type="submit"]');
+    if (submit) { form.insertBefore(separator, submit); form.insertBefore(holder, submit); }
+    fetch("/auth/google/config", {credentials:"same-origin"}).then(function (res) {
+      if (!res.ok) throw new Error("Google non configuré");
+      return res.json();
+    }).then(function (config) {
+      var script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = function () {
+        google.accounts.id.initialize({
+          client_id: config.clientId,
+          callback: function (response) {
+            fetch("/auth/google", {
+              method:"POST", headers:{"Content-Type":"application/json"},
+              credentials:"same-origin", body:JSON.stringify({credential:response.credential})
+            }).then(function (res) {
+              if (!res.ok) return res.text().then(function (message) { throw new Error(message); });
+              return res.json();
+            }).then(function (result) { window.location.href = result.redirect || "/dashboard"; })
+              .catch(function (error) { alert(error.message || "Connexion Google impossible"); });
+          }
+        });
+        google.accounts.id.renderButton(holder, {theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:280});
+      };
+      document.head.appendChild(script);
+    }).catch(function (error) { console.warn(error); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupGoogleLogin);
+  else setupGoogleLogin();
+  var observer = new MutationObserver(setupGoogleLogin);
+  observer.observe(document.documentElement, {childList:true,subtree:true});
+  setTimeout(function(){ observer.disconnect(); }, 10000);
+})();
+</script>`;
+	html := strings.Replace(string(content), "</body>", googleScript+"</body>", 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(html))
 }
