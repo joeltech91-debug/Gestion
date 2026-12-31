@@ -49,13 +49,34 @@ const userInfosKey contextKey = "userInfos"
 
 // dbConnec ouvre la base principale PostgreSQL (Supabase).
 func dbConnec(user, password, host, port, dbname string) (*sql.DB, error) {
+	// Render/Supabase fournissent souvent une URL unique DATABASE_URL.
+	// Les variables DB_* restent acceptées pour les déploiements existants.
+	sslmode := strings.TrimSpace(os.Getenv("DB_SSLMODE"))
+	if databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL")); databaseURL != "" {
+		parsed, err := url.Parse(databaseURL)
+		if err != nil {
+			return nil, fmt.Errorf("DATABASE_URL invalide : %w", err)
+		}
+		if parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" {
+			return nil, fmt.Errorf("DATABASE_URL doit utiliser le schéma postgres ou postgresql")
+		}
+		if parsed.User != nil {
+			user = parsed.User.Username()
+			password, _ = parsed.User.Password()
+		}
+		host = parsed.Hostname()
+		port = parsed.Port()
+		dbname = strings.TrimPrefix(parsed.Path, "/")
+		if sslmode == "" {
+			sslmode = parsed.Query().Get("sslmode")
+		}
+	}
 	if user == "" || password == "" || host == "" || dbname == "" {
-		return nil, fmt.Errorf("configuration PostgreSQL incomplète : vérifier DB_USER, DB_PASSWORD, DB_HOST et DB_DATABASE")
+		return nil, fmt.Errorf("configuration PostgreSQL incomplète : définir DATABASE_URL ou DB_USER, DB_PASSWORD, DB_HOST et DB_DATABASE")
 	}
 	if port == "" {
 		port = "5432"
 	}
-	sslmode := strings.TrimSpace(os.Getenv("DB_SSLMODE"))
 	if sslmode == "" {
 		sslmode = "require"
 	}
